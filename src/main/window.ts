@@ -1,7 +1,19 @@
 import { join } from 'node:path';
-import { BrowserWindow, nativeTheme } from 'electron';
+import { app, BrowserWindow, dialog, nativeTheme } from 'electron';
+import type { Messages } from '../shared/i18n';
+import type { IpcEventName } from '../shared/ipc';
 
-export function createMainWindow(): BrowserWindow {
+/** Si la interfaz no contesta en este tiempo, decide el usuario. */
+const CLOSE_REPLY_TIMEOUT_MS = 5_000;
+
+const closeReplies = new WeakMap<BrowserWindow, (saved: boolean) => void>();
+let quitting = false;
+
+export function replyToCloseRequest(window: BrowserWindow, saved: boolean): void {
+  closeReplies.get(window)?.(saved);
+}
+
+export function createMainWindow(messages: () => Messages): BrowserWindow {
   const window = new BrowserWindow({
     width: 1100,
     height: 740,
@@ -26,6 +38,7 @@ export function createMainWindow(): BrowserWindow {
   window.webContents.session.setPermissionRequestHandler((_contents, _permission, callback) => {
     callback(false);
   });
+  saveBeforeClosing(window, messages);
   window.once('ready-to-show', () => {
     window.show();
   });
@@ -36,3 +49,47 @@ export function createMainWindow(): BrowserWindow {
     : window.loadURL(devServer));
   return window;
 }
+
+/** Retiene el cierre hasta que el renderer guarda lo pendiente. */
+function saveBeforeClosing(window: BrowserWindow, messages: () => Messages): void {
+  const close = async (): Promise<void> => {
+    const saved = await new Promise<boolean>((resolve) => {
+      closeReplies.set(window, resolve);
+      setTimeout(resolve, CLOSE_REPLY_TIMEOUT_MS, false);
+      window.webContents.send('window:close-request' satisfies IpcEventName, null);
+    });
+    if (!saved) {
+      const { dialogUnsaved, dialogUnsavedDetail, closeAnyway, cancel } = messages();
+      const { response } = await dialog.showMessageBox(window, {
+        type: 'warning',
+        message: dialogUnsaved,
+        detail: dialogUnsavedDetail,
+        buttons: [cancel, closeAnyway],
+        defaultId: 0,
+        cancelId: 0,
+      });
+      if (response === 0) {
+        quitting = false;
+        return;
+      }
+    }
+    // `destroy` no vuelve a emitir `close`, pero tampoco reanuda la salida que se canceló.
+    window.destroy();
+    if (quitting) app.quit();
+  };
+
+  let closing = false;
+  window.on('close', (event) => {
+    if (window.webContents.isCrashed()) return;
+    event.preventDefault();
+    if (closing) return;
+    closing = true;
+    void close().finally(() => {
+      closing = false;
+    });
+  });
+}
+
+app.on('before-quit', () => {
+  quitting = true;
+});

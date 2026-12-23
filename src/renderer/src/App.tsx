@@ -10,12 +10,17 @@ export function App() {
   const vault = useAppStore((state) => state.vault);
   const error = useAppStore((state) => state.error);
   const loadSettings = useAppStore((state) => state.loadSettings);
+  const notice = useAppStore((state) => state.notice);
+  const connect = useAppStore((state) => state.connect);
+  const dismissNotice = useAppStore((state) => state.dismissNotice);
   const dismissError = useAppStore((state) => state.dismissError);
   const language = settings?.language;
 
   useEffect(() => {
     void loadSettings();
   }, [loadSettings]);
+
+  useEffect(() => connect(), [connect]);
 
   useEffect(() => {
     if (language) document.documentElement.lang = language;
@@ -25,7 +30,7 @@ export function App() {
   const messages = messagesFor(settings.language);
 
   return (
-    <>
+    <div className="app">
       {error && (
         <div className="notice" role="alert">
           <span>{messages.errors[error]}</span>
@@ -39,11 +44,28 @@ export function App() {
           </button>
         </div>
       )}
+      {notice && (
+        <div className="notice info" role="status">
+          <span>
+            {notice.kind === 'copy-saved'
+              ? messages.savedAsCopy(notice.name)
+              : messages.linksNotUpdated(notice.name)}
+          </span>
+          <button
+            type="button"
+            className="icon-button"
+            aria-label={messages.dismiss}
+            onClick={dismissNotice}
+          >
+            <CloseIcon />
+          </button>
+        </div>
+      )}
       {vault ? (
         <VaultView vault={vault} messages={messages} />
       ) : (
         <WelcomeView settings={settings} messages={messages} />
       )}
-    </>
+    </div>
   );
 }

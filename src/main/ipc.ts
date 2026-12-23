@@ -1,17 +1,32 @@
-import { BrowserWindow, dialog, ipcMain } from 'electron';
+import { BrowserWindow, dialog, ipcMain, shell } from 'electron';
 import { GrafoError } from '../shared/errors';
 import { messagesFor } from '../shared/i18n';
 import {
   parseIpcArgs,
   type IpcArgs,
   type IpcChannel,
+  type IpcEventName,
+  type IpcEvents,
   type IpcReply,
   type IpcResult,
 } from '../shared/ipc';
-import type { OpenedVault } from '../shared/types';
+import { baseNameOf, noteNameOf } from '../shared/paths';
+import type { EntryChange, OpenedVault } from '../shared/types';
 import { vaultName, type SettingsStore } from './settings';
 import { createVaultFolder } from './vault/createVault';
+import {
+  createEntry,
+  isFolder,
+  moveEntry,
+  readNote,
+  renameEntry,
+  resolveEntry,
+  saveCopy,
+  saveNote,
+} from './vault/files';
 import { listNotes } from './vault/listNotes';
+import { VaultSession } from './vault/session';
+import { replyToCloseRequest } from './window';
 
 type Handlers = {
   [C in IpcChannel]: (
@@ -20,12 +35,29 @@ type Handlers = {
   ) => IpcResult<C> | Promise<IpcResult<C>>;
 };
 
-export function registerIpc(settings: SettingsStore): void {
+export function registerIpc(settings: SettingsStore): VaultSession {
+  const session = new VaultSession({
+    onChange: (change) => {
+      broadcast('vault:changed', change);
+    },
+    onWatchError: (error) => {
+      console.error('[vault]', error);
+      broadcast('vault:watch-failed', null);
+    },
+  });
+
   const openVault = async (path: string): Promise<OpenedVault> => {
-    const listing = await listNotes(path);
+    const listing = await session.open(path);
     await settings.rememberVault(path);
     return { path, name: vaultName(path), ...listing };
   };
+
+  /** Devuelve ya el listado nuevo: el del watcher tarda un poco más. */
+  const change = (operation: (root: string) => Promise<string>): Promise<EntryChange> =>
+    session.run(async (root) => {
+      const path = await operation(root);
+      return { path, listing: await listNotes(root) };
+    });
 
   const handlers: Handlers = {
     'settings:get': () => settings.current,
@@ -56,11 +88,59 @@ export function registerIpc(settings: SettingsStore): void {
       return openVault(path);
     },
     'vault:forget-recent': (_window, path) => settings.forgetVault(path),
+    'vault:close': async () => {
+      await session.close();
+      return null;
+    },
+    'note:read': (_window, path) => session.run((root) => readNote(root, path)),
+    'note:save': (_window, path, text, expected) =>
+      session.run((root) => saveNote(root, path, text, expected)),
+    'note:save-copy': (_window, path, text) => {
+      const { copySuffix } = messagesFor(settings.current.language);
+      return session.run((root) => saveCopy(root, path, text, copySuffix));
+    },
+    'entry:create': (_window, kind, folder) => {
+      const messages = messagesFor(settings.current.language);
+      const name = kind === 'note' ? messages.untitledNote : messages.untitledFolder;
+      return change((root) => createEntry(root, kind, folder, name));
+    },
+    'entry:rename': (_window, path, name) => change((root) => renameEntry(root, path, name)),
+    'entry:move': (_window, path, folder) => change((root) => moveEntry(root, path, folder)),
+    'entry:trash': (window, path) =>
+      session.run(async (root) => {
+        const absolute = await resolveEntry(root, path);
+        const folder = await isFolder(absolute);
+        const messages = messagesFor(settings.current.language);
+        const { response } = await dialog.showMessageBox(window, {
+          type: 'warning',
+          message: messages.dialogTrash(folder ? baseNameOf(path) : noteNameOf(path)),
+          detail: folder ? messages.dialogTrashFolder : messages.dialogTrashNote,
+          buttons: [messages.moveToTrash, messages.cancel],
+          defaultId: 0,
+          cancelId: 1,
+        });
+        if (response !== 0) return null;
+        try {
+          await shell.trashItem(absolute);
+        } catch (error) {
+          throw new GrafoError('trash-failed', { cause: error });
+        }
+        return listNotes(root);
+      }),
+    'window:close-reply': (window, saved) => {
+      replyToCloseRequest(window, saved);
+      return null;
+    },
   };
 
   for (const channel of Object.keys(handlers) as IpcChannel[]) {
     handle(channel, handlers[channel]);
   }
+  return session;
+}
+
+function broadcast<E extends IpcEventName>(event: E, payload: IpcEvents[E]): void {
+  for (const window of BrowserWindow.getAllWindows()) window.webContents.send(event, payload);
 }
 
 function handle<C extends IpcChannel>(channel: C, handler: Handlers[C]): void {

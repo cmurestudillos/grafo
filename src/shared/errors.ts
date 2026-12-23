@@ -4,6 +4,15 @@ export const ERROR_CODES = [
   'vault-not-readable',
   'vault-already-exists',
   'vault-not-created',
+  'vault-not-watched',
+  'invalid-name',
+  'entry-not-found',
+  'entry-already-exists',
+  'entry-not-permitted',
+  'move-into-itself',
+  'trash-failed',
+  'disk-full',
+  'note-not-text',
   'unexpected',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];

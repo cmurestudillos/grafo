@@ -53,7 +53,9 @@ test('abre una carpeta, lista sus notas y la recuerda', async () => {
 
   await expect(page.getByRole('heading', { name: 'Bóveda' })).toBeVisible();
   await expect(page.getByText('2 notas')).toBeVisible();
-  await expect(page.getByRole('listitem')).toHaveText([/Una idea\s*ideas/, 'Inicio']);
+  await expect(page.getByRole('treeitem')).toHaveText(['ideas', 'Inicio']);
+  await page.getByRole('treeitem', { name: 'ideas' }).click();
+  await expect(page.getByRole('treeitem')).toHaveText(['ideas', 'Una idea', 'Inicio']);
 
   await page.getByRole('button', { name: 'Cambiar de bóveda' }).click();
   await page.getByRole('button', { name: /^Bóveda/ }).click();

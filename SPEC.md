@@ -145,3 +145,17 @@ Todas con fecha 2026-12-23, acordadas antes de la fase 1.
   los archivos afectados. Motivo: los snapshots generales llegan en la fase 11.
 - **Funciones sin fase asignada:** adjuntos en la 4; autocompletado de enlaces y
   crear nota desde un enlace roto en la 5; historial atrás/adelante en la 7.
+
+Acordadas en la fase 2, el 2026-12-23:
+
+- **Conflictos:** si una nota cambia fuera con cambios sin guardar, se pausa el autoguardado y el
+  usuario elige: conservar la suya, cargar la del disco o guardar la suya como copia. Motivo:
+  elección del usuario, frente a crear copias automáticas que ensucian la bóveda.
+- **Detección de cambios:** cada guardado compara la huella (SHA-256) del archivo con la de la
+  última lectura. Motivo: no depende de que el watcher avise a tiempo.
+- **Virtualización propia del árbol:** las filas tienen alto fijo y no compensa una dependencia.
+- **`@lezer/highlight`:** dependencia directa añadida. CodeMirror ya la trae y hace falta para
+  definir los colores de la sintaxis.
+- **Nombres:** al renombrar se rechazan los caracteres que prohíbe algún sistema y los que rompen
+  los wikilinks (`# ^ [ ] |`). Motivo: la bóveda debe poder llevarse de un sistema a otro.
+- **Solo UTF-8:** una nota con otra codificación no se abre. Motivo: guardarla la dañaría.

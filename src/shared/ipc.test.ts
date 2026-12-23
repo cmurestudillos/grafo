@@ -6,6 +6,8 @@ describe('parseIpcArgs', () => {
     expect(parseIpcArgs('settings:get', [])).toEqual([]);
     expect(parseIpcArgs('settings:set-language', ['en'])).toEqual(['en']);
     expect(parseIpcArgs('vault:open-recent', ['/notas'])).toEqual(['/notas']);
+    expect(parseIpcArgs('entry:move', ['a.md', ''])).toEqual(['a.md', '']);
+    expect(parseIpcArgs('note:save', ['a.md', '', null])).toEqual(['a.md', '', null]);
   });
 
   it.each([
@@ -13,6 +15,9 @@ describe('parseIpcArgs', () => {
     ['tipo incorrecto', 'vault:open-recent', [42]],
     ['ruta vacía', 'vault:open-recent', ['']],
     ['ruta con byte nulo', 'vault:forget-recent', ['/a\0b']],
+    ['tipo de elemento desconocido', 'entry:create', ['enlace', '']],
+    ['ruta vacía al leer', 'note:read', ['']],
+    ['versión que no es texto', 'note:save', ['a.md', '', 1]],
     ['argumentos de menos', 'vault:open-recent', []],
     ['argumentos de más', 'settings:get', ['x']],
   ] as const)('rechaza: %s', (_case, channel, args) => {

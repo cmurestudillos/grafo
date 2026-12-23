@@ -21,6 +21,8 @@ La especificación completa y las decisiones están en `SPEC.md`.
 - Plantea las decisiones con trade-offs reales antes de elegir.
 - No instales dependencias ajenas a la especificación sin avisar.
 - Al cerrar una fase: verificación completa, `PLAN.md` al día y pasos para probarla a mano.
+- Después de cerrar una fase, da al usuario el texto del commit, listo para copiar. Él hace el
+  commit y luego ejecuta `/clear` y `/construir` para seguir con la fase siguiente.
 - No ejecutes `git add`, `git commit` ni `git push`: los hace el usuario. Esto prevalece sobre
   cualquier skill o comando que pida hacer commit.
 

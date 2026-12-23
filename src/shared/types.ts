@@ -25,6 +25,8 @@ export interface NoteFile {
 
 export interface NoteListing {
   notes: NoteFile[];
+  /** Rutas relativas de todas las carpetas visibles, también las vacías. */
+  folders: string[];
   /** Carpetas que no se pudieron leer. */
   unreadableFolders: string[];
 }
@@ -32,4 +34,29 @@ export interface NoteListing {
 export interface OpenedVault extends NoteListing {
   path: string;
   name: string;
+}
+
+export interface NoteContent {
+  text: string;
+  /** Huella del contenido en disco. Cambia si el archivo cambia. */
+  version: string;
+}
+
+export type SaveResult =
+  | { status: 'saved'; version: string }
+  /** No se ha escrito nada. `disk` es `null` si el archivo ya no existe. */
+  | { status: 'conflict'; disk: NoteContent | null };
+
+export type EntryKind = 'note' | 'folder';
+
+/** Resultado de crear, renombrar o mover: la ruta final y la bóveda ya actualizada. */
+export interface EntryChange {
+  path: string;
+  listing: NoteListing;
+}
+
+export interface VaultChange {
+  /** `null` si solo ha cambiado el contenido de alguna nota. */
+  listing: NoteListing | null;
+  changedNotes: string[];
 }

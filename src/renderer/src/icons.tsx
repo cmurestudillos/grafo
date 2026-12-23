@@ -43,3 +43,27 @@ export function CloseIcon() {
     </Icon>
   );
 }
+
+export function NewNoteIcon() {
+  return (
+    <Icon>
+      <path d="M13.5 3.5H6v17h12V8zM13.5 3.5V8H18M12 11v6M9 14h6" />
+    </Icon>
+  );
+}
+
+export function NewFolderIcon() {
+  return (
+    <Icon>
+      <path d="M3.5 18V6.5h6l2 2.5h9v9a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18ZM12 11.5v5M9.5 14h5" />
+    </Icon>
+  );
+}
+
+export function ChevronIcon() {
+  return (
+    <Icon>
+      <path d="m9.5 7 5 5-5 5" />
+    </Icon>
+  );
+}

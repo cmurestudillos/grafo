@@ -15,11 +15,11 @@ Terminada cuando: se abre una carpeta, se ven sus notas y pasan todas las verifi
 
 ## Fase 2. Explorador y editor
 
-- [ ] Árbol de carpetas virtualizado: crear, renombrar, mover y borrar a la papelera
-- [ ] Aviso de que renombrar o mover todavía no actualiza enlaces
-- [ ] CodeMirror en modo fuente
-- [ ] Autoguardado con debounce y escritura atómica
-- [ ] Watcher de cambios externos y conflictos con cambios sin guardar
+- [x] Árbol de carpetas virtualizado: crear, renombrar, mover y borrar a la papelera
+- [x] Aviso de que renombrar o mover todavía no actualiza enlaces
+- [x] CodeMirror en modo fuente
+- [x] Autoguardado con debounce y escritura atómica
+- [x] Watcher de cambios externos y conflictos con cambios sin guardar
 
 Terminada cuando: se edita una nota sin perder datos, también si cambia desde fuera.
 

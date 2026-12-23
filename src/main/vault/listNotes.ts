@@ -2,9 +2,9 @@ import type { Dirent } from 'node:fs';
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { errnoOf, GrafoError } from '../../shared/errors';
+import { NOTE_EXTENSION } from '../../shared/paths';
 import type { NoteFile, NoteListing } from '../../shared/types';
 
-const NOTE_EXTENSION = /\.md$/i;
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 
 /**
@@ -13,6 +13,7 @@ const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'bas
  */
 export async function listNotes(root: string): Promise<NoteListing> {
   const notes: NoteFile[] = [];
+  const folders: string[] = [];
   const unreadableFolders: string[] = [];
 
   const readFolder = async (folder: string): Promise<void> => {
@@ -31,6 +32,7 @@ export async function listNotes(root: string): Promise<NoteListing> {
       const path = folder === '' ? entry.name : `${folder}/${entry.name}`;
       if (entry.isDirectory()) {
         subfolders.push(path);
+        folders.push(path);
       } else if (entry.isFile() && NOTE_EXTENSION.test(entry.name)) {
         notes.push({ path, name: entry.name.replace(NOTE_EXTENSION, ''), folder });
       }
@@ -40,8 +42,9 @@ export async function listNotes(root: string): Promise<NoteListing> {
 
   await readFolder('');
   notes.sort((a, b) => collator.compare(a.path, b.path));
+  folders.sort((a, b) => collator.compare(a, b));
   unreadableFolders.sort((a, b) => collator.compare(a, b));
-  return { notes, unreadableFolders };
+  return { notes, folders, unreadableFolders };
 }
 
 function toVaultError(error: unknown): GrafoError {

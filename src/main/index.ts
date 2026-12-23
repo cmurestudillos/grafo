@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { app, BrowserWindow } from 'electron';
-import { languageFromLocale } from '../shared/i18n';
+import { languageFromLocale, messagesFor } from '../shared/i18n';
 import { registerIpc } from './ipc';
 import { SettingsStore } from './settings';
 import { createMainWindow } from './window';
@@ -15,11 +15,16 @@ async function start(): Promise<void> {
     join(app.getPath('userData'), 'settings.json'),
     languageFromLocale(app.getLocale()),
   );
-  registerIpc(settings);
-  createMainWindow();
+  const vault = registerIpc(settings);
+  const openWindow = (): void => {
+    createMainWindow(() => messagesFor(settings.current.language));
+  };
+  openWindow();
 
+  // En macOS la aplicación sigue viva sin ventanas: que no siga vigilando la bóveda.
+  app.on('window-all-closed', () => void vault.close());
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createMainWindow();
+    if (BrowserWindow.getAllWindows().length === 0) openWindow();
   });
 }
 
