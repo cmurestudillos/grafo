@@ -1,7 +1,14 @@
 import { GrafoError } from '../../shared/errors';
 import type { NoteListing, VaultChange } from '../../shared/types';
 import { listNotes } from './listNotes';
-import { watchVault, type VaultWatcher } from './watcher';
+import { watchVault, type VaultChanges, type VaultWatcher } from './watcher';
+
+/** Lo que la sesión necesita del índice. */
+export interface SessionIndex {
+  open: (root: string) => Promise<void>;
+  sync: (paths: string[], scan: boolean) => void;
+  close: () => Promise<void>;
+}
 
 interface Listeners {
   onChange: (change: VaultChange) => void;
@@ -11,12 +18,14 @@ interface Listeners {
 /** La bóveda abierta. Ordena las operaciones de disco para que no se pisen entre ellas. */
 export class VaultSession {
   readonly #listeners: Listeners;
+  readonly #index: SessionIndex;
   #root: string | null = null;
   #watcher: VaultWatcher | null = null;
   #queue: Promise<unknown> = Promise.resolve();
 
-  constructor(listeners: Listeners) {
+  constructor(listeners: Listeners, index: SessionIndex) {
     this.#listeners = listeners;
+    this.#index = index;
   }
 
   open(root: string): Promise<NoteListing> {
@@ -24,13 +33,19 @@ export class VaultSession {
       const listing = await listNotes(root);
       await this.#stop();
       this.#root = root;
-      this.#watcher = watchVault(
+      const watcher = watchVault(
         root,
-        ({ structure, changedNotes }) => {
-          this.#publish(root, structure, changedNotes);
+        (changes) => {
+          this.#publish(root, changes);
         },
         this.#listeners.onWatchError,
       );
+      this.#watcher = watcher;
+      await this.#index.open(root);
+      // Lo que cambie mientras el watcher arranca no genera ningún aviso.
+      void watcher.ready.then(() => {
+        if (this.#watcher === watcher) this.#index.sync([], true);
+      });
       return listing;
     });
   }
@@ -47,9 +62,11 @@ export class VaultSession {
     });
   }
 
-  #publish(root: string, structure: boolean, changedNotes: string[]): void {
+  #publish(root: string, { structure, changedNotes, attachments }: VaultChanges): void {
     this.#enqueue(async () => {
       if (this.#root !== root) return;
+      this.#index.sync(changedNotes, structure || attachments);
+      if (!structure && changedNotes.length === 0) return;
       const listing = structure ? await listNotes(root) : null;
       this.#listeners.onChange({ listing, changedNotes });
     }).catch(this.#listeners.onWatchError);
@@ -59,7 +76,7 @@ export class VaultSession {
     const watcher = this.#watcher;
     this.#root = null;
     this.#watcher = null;
-    await watcher?.close();
+    await Promise.all([watcher?.close(), this.#index.close()]);
   }
 
   #enqueue<T>(operation: () => T | Promise<T>): Promise<T> {

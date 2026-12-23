@@ -1,7 +1,7 @@
 import type { Messages } from '../../shared/i18n';
-import type { OpenedVault } from '../../shared/types';
+import type { IndexStatus, OpenedVault } from '../../shared/types';
 import { FileTree } from './FileTree';
-import { NewFolderIcon, NewNoteIcon } from './icons';
+import { NewFolderIcon, NewNoteIcon, RebuildIcon } from './icons';
 import { NotePane } from './NotePane';
 import { useAppStore } from './store';
 
@@ -13,7 +13,8 @@ interface Props {
 export function VaultView({ vault, messages }: Props) {
   const note = useAppStore((state) => state.note);
   const noteId = useAppStore((state) => state.noteId);
-  const { closeVault, createEntry } = useAppStore.getState();
+  const indexStatus = useAppStore((state) => state.indexStatus);
+  const { closeVault, createEntry, rebuildIndex } = useAppStore.getState();
 
   return (
     <main className="vault">
@@ -46,6 +47,19 @@ export function VaultView({ vault, messages }: Props) {
         )}
         {vault.notes.length === 0 && <p className="muted empty">{messages.emptyVault}</p>}
         <FileTree listing={vault} messages={messages} />
+        <div className="index-status">
+          <small>{indexStatus && indexText(indexStatus, messages)}</small>
+          <button
+            type="button"
+            className="icon-button"
+            aria-label={messages.rebuildIndex}
+            title={messages.rebuildIndex}
+            disabled={indexStatus?.state === 'indexing'}
+            onClick={() => void rebuildIndex()}
+          >
+            <RebuildIcon />
+          </button>
+        </div>
         <footer>
           <small>{messages.noteCount(vault.notes.length)}</small>
           <button type="button" className="secondary" onClick={() => void closeVault()}>
@@ -60,4 +74,15 @@ export function VaultView({ vault, messages }: Props) {
       )}
     </main>
   );
+}
+
+function indexText(status: IndexStatus, messages: Messages): string {
+  switch (status.state) {
+    case 'indexing':
+      return messages.indexing(status.done, status.total);
+    case 'ready':
+      return messages.indexStats(status.stats);
+    case 'failed':
+      return messages.indexFailed;
+  }
 }

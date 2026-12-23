@@ -15,7 +15,7 @@ async function start(): Promise<void> {
     join(app.getPath('userData'), 'settings.json'),
     languageFromLocale(app.getLocale()),
   );
-  const vault = registerIpc(settings);
+  const vault = registerIpc(settings, join(app.getPath('userData'), 'indexes'));
   const openWindow = (): void => {
     createMainWindow(() => messagesFor(settings.current.language));
   };

@@ -6,6 +6,7 @@ import type {
   AppSettings,
   EntryChange,
   EntryKind,
+  IndexStatus,
   Language,
   NoteListing,
   OpenedVault,
@@ -22,6 +23,8 @@ interface AppState {
   /** `null` hasta que main responde con las preferencias. */
   settings: AppSettings | null;
   vault: OpenedVault | null;
+  /** `null` hasta el primer aviso del índice. */
+  indexStatus: IndexStatus | null;
   busy: boolean;
   error: ErrorCode | null;
   notice: Notice | null;
@@ -39,6 +42,7 @@ interface AppState {
   openRecent: (path: string) => Promise<void>;
   forgetRecent: (path: string) => Promise<void>;
   closeVault: () => Promise<void>;
+  rebuildIndex: () => Promise<void>;
   openNote: (path: string) => Promise<void>;
   editNote: (snapshot: () => string) => void;
   retrySave: () => Promise<void>;
@@ -124,6 +128,7 @@ export const useAppStore = create<AppState>()((set, get) => {
   return {
     settings: null,
     vault: null,
+    indexStatus: null,
     busy: false,
     error: null,
     notice: null,
@@ -154,12 +159,16 @@ export const useAppStore = create<AppState>()((set, get) => {
       await call('vault:close');
       set({
         vault: null,
+        indexStatus: null,
         error: null,
         notice: null,
         note: null,
         expanded: new Set(),
         renaming: null,
       });
+    },
+    rebuildIndex: async () => {
+      await call('index:rebuild');
     },
     openNote: async (path) => {
       if (session?.state.path === path) return;
@@ -261,6 +270,9 @@ export const useAppStore = create<AppState>()((set, get) => {
           if (path === undefined) return;
           const isMissing = listing !== null && !listing.notes.some((note) => note.path === path);
           if (isMissing || changedNotes.includes(path)) void session?.checkDisk();
+        }),
+        window.grafo.on('index:status', (indexStatus) => {
+          set({ indexStatus });
         }),
         window.grafo.on('vault:watch-failed', () => {
           set({ error: 'vault-not-watched' });

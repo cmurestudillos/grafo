@@ -1,4 +1,5 @@
 import type { ErrorCode } from '../errors';
+import type { IndexStats } from '../types';
 
 export const es = {
   tagline: 'Tus notas, en tus archivos.',
@@ -16,6 +17,16 @@ export const es = {
   emptyVault: 'Esta bóveda todavía no tiene notas.',
   unreadableFolders: (count: number) =>
     count === 1 ? 'No se pudo leer 1 carpeta.' : `No se pudieron leer ${count} carpetas.`,
+  indexing: (done: number, total: number) =>
+    `Indexando ${done.toLocaleString('es')} de ${total.toLocaleString('es')}…`,
+  indexStats: ({ links, brokenLinks, tags }: IndexStats) =>
+    [
+      links === 1 ? '1 enlace' : `${links.toLocaleString('es')} enlaces`,
+      brokenLinks === 1 ? '1 roto' : `${brokenLinks.toLocaleString('es')} rotos`,
+      tags === 1 ? '1 tag' : `${tags.toLocaleString('es')} tags`,
+    ].join(' · '),
+  indexFailed: 'No se pudo crear el índice.',
+  rebuildIndex: 'Regenerar el índice',
   newNote: 'Nota nueva',
   newFolder: 'Carpeta nueva',
   untitledNote: 'Sin título',

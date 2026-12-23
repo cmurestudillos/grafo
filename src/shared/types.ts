@@ -55,6 +55,19 @@ export interface EntryChange {
   listing: NoteListing;
 }
 
+export interface IndexStats {
+  notes: number;
+  links: number;
+  /** Enlaces cuyo archivo no existe. */
+  brokenLinks: number;
+  tags: number;
+}
+
+export type IndexStatus =
+  | { state: 'indexing'; done: number; total: number }
+  | { state: 'ready'; stats: IndexStats }
+  | { state: 'failed' };
+
 export interface VaultChange {
   /** `null` si solo ha cambiado el contenido de alguna nota. */
   listing: NoteListing | null;

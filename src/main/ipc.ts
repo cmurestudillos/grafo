@@ -11,7 +11,8 @@ import {
   type IpcResult,
 } from '../shared/ipc';
 import { baseNameOf, noteNameOf } from '../shared/paths';
-import type { EntryChange, OpenedVault } from '../shared/types';
+import type { EntryChange, OpenedVault, VaultChange } from '../shared/types';
+import { Indexer } from './indexer/indexer';
 import { vaultName, type SettingsStore } from './settings';
 import { createVaultFolder } from './vault/createVault';
 import {
@@ -35,16 +36,24 @@ type Handlers = {
   ) => IpcResult<C> | Promise<IpcResult<C>>;
 };
 
-export function registerIpc(settings: SettingsStore): VaultSession {
-  const session = new VaultSession({
-    onChange: (change) => {
+export function registerIpc(settings: SettingsStore, indexFolder: string): VaultSession {
+  const indexer = new Indexer(indexFolder, (status) => {
+    broadcast('index:status', status);
+  });
+  const pruneIndexes = (): Promise<void> =>
+    indexer.prune(settings.current.recentVaults.map(({ path }) => path));
+  void pruneIndexes();
+
+  const listeners = {
+    onChange: (change: VaultChange) => {
       broadcast('vault:changed', change);
     },
-    onWatchError: (error) => {
+    onWatchError: (error: unknown) => {
       console.error('[vault]', error);
       broadcast('vault:watch-failed', null);
     },
-  });
+  };
+  const session = new VaultSession(listeners, indexer);
 
   const openVault = async (path: string): Promise<OpenedVault> => {
     const listing = await session.open(path);
@@ -56,6 +65,7 @@ export function registerIpc(settings: SettingsStore): VaultSession {
   const change = (operation: (root: string) => Promise<string>): Promise<EntryChange> =>
     session.run(async (root) => {
       const path = await operation(root);
+      indexer.sync([], true);
       return { path, listing: await listNotes(root) };
     });
 
@@ -87,17 +97,29 @@ export function registerIpc(settings: SettingsStore): VaultSession {
       if (!settings.isRecent(path)) throw new GrafoError('invalid-request');
       return openVault(path);
     },
-    'vault:forget-recent': (_window, path) => settings.forgetVault(path),
+    'vault:forget-recent': async (_window, path) => {
+      const updated = await settings.forgetVault(path);
+      await pruneIndexes();
+      return updated;
+    },
     'vault:close': async () => {
       await session.close();
       return null;
     },
     'note:read': (_window, path) => session.run((root) => readNote(root, path)),
     'note:save': (_window, path, text, expected) =>
-      session.run((root) => saveNote(root, path, text, expected)),
+      session.run(async (root) => {
+        const result = await saveNote(root, path, text, expected);
+        if (result.status === 'saved') indexer.sync([path], false);
+        return result;
+      }),
     'note:save-copy': (_window, path, text) => {
       const { copySuffix } = messagesFor(settings.current.language);
-      return session.run((root) => saveCopy(root, path, text, copySuffix));
+      return session.run(async (root) => {
+        const copy = await saveCopy(root, path, text, copySuffix);
+        indexer.sync([copy], true);
+        return copy;
+      });
     },
     'entry:create': (_window, kind, folder) => {
       const messages = messagesFor(settings.current.language);
@@ -125,7 +147,13 @@ export function registerIpc(settings: SettingsStore): VaultSession {
         } catch (error) {
           throw new GrafoError('trash-failed', { cause: error });
         }
+        indexer.sync([], true);
         return listNotes(root);
+      }),
+    'index:rebuild': () =>
+      session.run(() => {
+        indexer.rebuild();
+        return Promise.resolve(null);
       }),
     'window:close-reply': (window, saved) => {
       replyToCloseRequest(window, saved);

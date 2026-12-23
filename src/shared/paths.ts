@@ -34,6 +34,11 @@ export function joinPath(folder: string, name: string): string {
   return folder === '' ? name : `${folder}/${name}`;
 }
 
+/** Para comparar rutas y nombres: iguala mayúsculas y las dos formas Unicode de las tildes. */
+export function foldCase(path: string): string {
+  return path.normalize('NFC').toLowerCase();
+}
+
 export function isInside(path: string, folder: string): boolean {
   return path === folder || path.startsWith(`${folder}/`);
 }

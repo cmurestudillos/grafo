@@ -15,6 +15,7 @@ import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { errnoOf, GrafoError } from '../../shared/errors';
 import {
   baseNameOf,
+  foldCase,
   isInside,
   isValidName,
   joinPath,
@@ -165,10 +166,6 @@ async function relocate(root: string, from: string, to: string): Promise<string>
     throw toEntryError(error);
   }
   return to;
-}
-
-function foldCase(path: string): string {
-  return path.normalize('NFC').toLowerCase();
 }
 
 async function createWithFreeName(

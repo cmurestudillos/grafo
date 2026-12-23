@@ -9,6 +9,8 @@ export interface VaultChanges {
   /** Se han creado, movido o borrado notas o carpetas. */
   structure: boolean;
   changedNotes: string[];
+  /** Han aparecido o desaparecido archivos que no son notas. */
+  attachments: boolean;
 }
 
 export interface VaultWatcher {
@@ -28,6 +30,7 @@ export function watchVault(
       .some((segment) => segment.startsWith('.'));
 
   let structure = false;
+  let attachments = false;
   let changedNotes = new Set<string>();
   let timer: NodeJS.Timeout | undefined;
 
@@ -39,13 +42,17 @@ export function watchVault(
   watcher.on('all', (event, absolute) => {
     const isFolderEvent = event === 'addDir' || event === 'unlinkDir';
     const path = toPath(absolute);
-    if (!isFolderEvent && !NOTE_EXTENSION.test(path)) return;
-    if (event !== 'change') structure = true;
-    if (!isFolderEvent) changedNotes.add(path);
+    if (isFolderEvent) structure = true;
+    else if (NOTE_EXTENSION.test(path)) {
+      if (event !== 'change') structure = true;
+      changedNotes.add(path);
+    } else if (event !== 'change') attachments = true;
+    else return;
     timer ??= setTimeout(() => {
-      const changes = { structure, changedNotes: [...changedNotes] };
+      const changes = { structure, changedNotes: [...changedNotes], attachments };
       timer = undefined;
       structure = false;
+      attachments = false;
       changedNotes = new Set();
       onChange(changes);
     }, DEBOUNCE_MS);

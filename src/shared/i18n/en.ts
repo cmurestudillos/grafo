@@ -16,6 +16,16 @@ export const en: Messages = {
   emptyVault: 'This vault has no notes yet.',
   unreadableFolders: (count) =>
     count === 1 ? '1 folder could not be read.' : `${count} folders could not be read.`,
+  indexing: (done, total) =>
+    `Indexing ${done.toLocaleString('en')} of ${total.toLocaleString('en')}…`,
+  indexStats: ({ links, brokenLinks, tags }) =>
+    [
+      links === 1 ? '1 link' : `${links.toLocaleString('en')} links`,
+      `${brokenLinks.toLocaleString('en')} broken`,
+      tags === 1 ? '1 tag' : `${tags.toLocaleString('en')} tags`,
+    ].join(' · '),
+  indexFailed: 'The index could not be created.',
+  rebuildIndex: 'Rebuild the index',
   newNote: 'New note',
   newFolder: 'New folder',
   untitledNote: 'Untitled',

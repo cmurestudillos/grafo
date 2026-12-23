@@ -25,11 +25,9 @@ Terminada cuando: se edita una nota sin perder datos, también si cambia desde f
 
 ## Fase 3. Parser e índice
 
-- [ ] Wikilinks, embeds, tags, block refs, callouts y frontmatter, con tests
-- [ ] Índice incremental y regenerable
-- [ ] Resolución de enlaces y aliases
-
-Decisiones pendientes: SQLite o índice en memoria; dónde guardarlo si la bóveda está sincronizada.
+- [x] Wikilinks, embeds, tags, block refs, callouts y frontmatter, con tests
+- [x] Índice incremental y regenerable
+- [x] Resolución de enlaces y aliases
 
 Terminada cuando: el índice coincide con los archivos tras cambios y tras regenerarlo.
 

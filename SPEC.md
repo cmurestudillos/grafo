@@ -159,3 +159,24 @@ Acordadas en la fase 2, el 2026-12-23:
 - **Nombres:** al renombrar se rechazan los caracteres que prohíbe algún sistema y los que rompen
   los wikilinks (`# ^ [ ] |`). Motivo: la bóveda debe poder llevarse de un sistema a otro.
 - **Solo UTF-8:** una nota con otra codificación no se abre. Motivo: guardarla la dañaría.
+
+Acordadas en la fase 3, el 2026-12-23:
+
+- **Motor del índice:** `better-sqlite3`, como pide la especificación. Motivo: elección del
+  usuario, frente al SQLite integrado en Node y a un índice en memoria. La versión 13 usa el mismo
+  binario en Electron y en Node, así que no hay que recompilarlo.
+- **Ubicación del índice:** `indexes/` en los datos de la aplicación, un archivo por bóveda, y no
+  `.grafo/`. Motivo: una base de datos abierta dentro de una carpeta sincronizada puede dañarse. El
+  archivo se borra cuando la bóveda sale de la lista de recientes.
+- **Enlaces ambiguos:** entre notas con el mismo nombre gana la de la carpeta de la nota de origen;
+  si no hay, la que está en menos carpetas, y en empate la primera por orden alfabético. Un archivo
+  gana siempre a un alias.
+- **Enlaces de Markdown:** `[texto](ruta.md)` también se indexa, relativo a la carpeta de la nota.
+- **Enlace roto:** es el que no encuentra su archivo. Que falte el encabezado o el bloque no cuenta.
+- **Worker:** el índice se crea en un hilo aparte para no bloquear la ventana.
+- **Interfaz:** la barra lateral muestra el estado del índice y un botón para regenerarlo.
+- **Dependencias añadidas:** `remark-gfm`, `remark-frontmatter` y `yaml`; en desarrollo,
+  `@types/better-sqlite3`, `@types/mdast`, `micromark-util-types` y `mdast-util-from-markdown`, estas
+  tres últimas solo por sus tipos.
+- **`package-lock.json` fuera del repositorio:** elección del usuario. Cada instalación puede traer
+  versiones distintas dentro de los rangos de `package.json`.

@@ -60,6 +60,14 @@ export function NewFolderIcon() {
   );
 }
 
+export function RebuildIcon() {
+  return (
+    <Icon>
+      <path d="M18.5 9A7.2 7.2 0 0 0 5.6 8.4M5.5 15a7.2 7.2 0 0 0 12.9.6M18.8 4.8V9h-4.2M5.2 19.2V15h4.2" />
+    </Icon>
+  );
+}
+
 export function ChevronIcon() {
   return (
     <Icon>

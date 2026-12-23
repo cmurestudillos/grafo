@@ -4,6 +4,7 @@ import {
   type AppSettings,
   type EntryChange,
   type EntryKind,
+  type IndexStatus,
   type Language,
   type NoteContent,
   type NoteListing,
@@ -38,6 +39,8 @@ export interface IpcContract {
   'entry:move': { args: [path: string, folder: string]; result: EntryChange };
   /** Pide confirmación. `null` si el usuario cancela. */
   'entry:trash': { args: [path: string]; result: NoteListing | null };
+  /** Borra el índice y lo vuelve a crear. El avance llega con `index:status`. */
+  'index:rebuild': { args: []; result: null };
   /** Respuesta a `window:close-request`: si ya no queda nada sin guardar. */
   'window:close-reply': { args: [saved: boolean]; result: null };
 }
@@ -46,6 +49,7 @@ export interface IpcContract {
 export interface IpcEvents {
   'vault:changed': VaultChange;
   'vault:watch-failed': null;
+  'index:status': IndexStatus;
   /** La ventana espera a que el renderer guarde antes de cerrarse. */
   'window:close-request': null;
 }
@@ -54,6 +58,7 @@ export type IpcEventName = keyof IpcEvents;
 export const IPC_EVENTS: readonly IpcEventName[] = [
   'vault:changed',
   'vault:watch-failed',
+  'index:status',
   'window:close-request',
 ];
 
@@ -107,6 +112,7 @@ const ARGUMENT_GUARDS: { [C in IpcChannel]: Guards<IpcArgs<C>> } = {
   'entry:rename': [isPath, isPath],
   'entry:move': [isPath, isFolder],
   'entry:trash': [isPath],
+  'index:rebuild': [],
   'window:close-reply': [isBoolean],
 };
 

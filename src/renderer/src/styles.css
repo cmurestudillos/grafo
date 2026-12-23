@@ -273,6 +273,15 @@ small {
   height: 18px;
 }
 
+.index-status {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 8px 4px 14px;
+  border-top: 1px solid var(--line);
+}
+
 .sidebar footer {
   display: flex;
   gap: 8px;

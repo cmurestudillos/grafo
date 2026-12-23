@@ -8,6 +8,12 @@ import { watchVault, type VaultChanges } from './watcher';
 
 let root: string;
 
+const fakeIndex = () => ({
+  open: vi.fn(() => Promise.resolve()),
+  sync: vi.fn(),
+  close: vi.fn(() => Promise.resolve()),
+});
+
 beforeEach(async () => {
   root = await realpath(await mkdtemp(join(tmpdir(), 'grafo-session-')));
   await writeFile(join(root, 'a.md'), 'uno');
@@ -37,6 +43,7 @@ describe('watchVault', () => {
         expect(seen.flatMap((change) => change.changedNotes)).toContain('a.md');
       }, 5_000);
       expect(seen.some((change) => change.structure)).toBe(false);
+      expect(seen.some((change) => change.attachments)).toBe(true);
 
       await mkdir(join(root, 'nueva'));
       await writeFile(join(root, 'nueva', 'b.md'), '');
@@ -56,12 +63,16 @@ describe('watchVault', () => {
 describe('VaultSession', () => {
   it('publica el listado nuevo cuando algo cambia fuera', async () => {
     const changes: VaultChange[] = [];
-    const session = new VaultSession({
-      onChange: (change) => changes.push(change),
-      onWatchError: (error) => {
-        throw error;
+    const index = fakeIndex();
+    const session = new VaultSession(
+      {
+        onChange: (change) => changes.push(change),
+        onWatchError: (error) => {
+          throw error;
+        },
       },
-    });
+      index,
+    );
     await session.open(root);
     try {
       // El watcher todavía puede estar arrancando: se repite hasta que lo vea.
@@ -73,13 +84,18 @@ describe('VaultSession', () => {
         },
         { timeout: 5_000, interval: 200 },
       );
+      expect(index.open).toHaveBeenCalledWith(root);
+      expect(index.sync).toHaveBeenCalledWith(
+        expect.arrayContaining([expect.stringMatching(/^externa/)]),
+        true,
+      );
     } finally {
       await session.close();
     }
   });
 
   it('ejecuta las operaciones en orden y las rechaza sin bóveda', async () => {
-    const session = new VaultSession({ onChange: vi.fn(), onWatchError: vi.fn() });
+    const session = new VaultSession({ onChange: vi.fn(), onWatchError: vi.fn() }, fakeIndex());
     await expect(session.run(() => Promise.resolve())).rejects.toMatchObject({
       code: 'invalid-request',
     });

@@ -18,6 +18,7 @@ describe('parseIpcArgs', () => {
     ['tipo de elemento desconocido', 'entry:create', ['enlace', '']],
     ['ruta vacía al leer', 'note:read', ['']],
     ['versión que no es texto', 'note:save', ['a.md', '', 1]],
+    ['argumentos al regenerar', 'index:rebuild', ['/otra']],
     ['argumentos de menos', 'vault:open-recent', []],
     ['argumentos de más', 'settings:get', ['x']],
   ] as const)('rechaza: %s', (_case, channel, args) => {
