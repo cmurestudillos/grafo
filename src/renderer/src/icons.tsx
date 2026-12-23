@@ -1,0 +1,45 @@
+/** Iconos propios, trazados sobre una cuadrícula de 24 px. */
+import type { ReactNode } from 'react';
+
+function Icon({ children }: { children: ReactNode }) {
+  return (
+    <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
+      {children}
+    </svg>
+  );
+}
+
+export function LogoMark() {
+  return (
+    <svg className="logo" viewBox="0 0 48 48" aria-hidden="true">
+      <path d="M13 34 23 13 36 27Z" />
+      <circle cx="13" cy="34" r="5" />
+      <circle cx="23" cy="13" r="6.5" />
+      <circle cx="36" cy="27" r="4" />
+    </svg>
+  );
+}
+
+export function FolderIcon() {
+  return (
+    <Icon>
+      <path d="M3.5 18V6.5h6l2 2.5h9v9a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18Z" />
+    </Icon>
+  );
+}
+
+export function NewVaultIcon() {
+  return (
+    <Icon>
+      <path d="M6 3.5h12v17H6zM9.5 3.5v17M14 9v6M11.8 12h4.4" />
+    </Icon>
+  );
+}
+
+export function CloseIcon() {
+  return (
+    <Icon>
+      <path d="m7 7 10 10M17 7 7 17" />
+    </Icon>
+  );
+}

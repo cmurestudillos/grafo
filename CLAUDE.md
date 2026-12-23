@@ -1,0 +1,49 @@
+# Grafo
+
+Aplicación de escritorio (Electron) de gestión de conocimiento sobre archivos Markdown locales.
+
+**Al empezar una sesión, lee `PLAN.md`**: contiene el estado y la fase en curso.
+La especificación completa y las decisiones están en `SPEC.md`.
+
+## Principios
+
+- Los archivos `.md` de la bóveda son la fuente de verdad. El índice es derivado y regenerable.
+- Funciona sin conexión y sin cuenta.
+- Debe ir fluida con 10.000 notas.
+- Compatible con la sintaxis de Obsidian, pero sin copiar sus assets, textos, iconos ni código.
+- Nunca se sobrescribe ni se pierde contenido del usuario.
+
+## Forma de trabajar
+
+- Una fase cada vez. Al terminarla, para y espera el OK del usuario.
+- Antes de cada fase, explica en un máximo de 10 líneas qué harás y qué archivos tocarás.
+- Cambios pequeños y revisables. No reescribas lo que ya funciona.
+- Plantea las decisiones con trade-offs reales antes de elegir.
+- No instales dependencias ajenas a la especificación sin avisar.
+- Al cerrar una fase: verificación completa, `PLAN.md` al día, commit y pasos para probarla a mano.
+
+## Comandos
+
+Usa Node 22.16.0 (`nvm use`). Vitest no admite Node 23.
+
+- `npm run dev`: aplicación con recarga
+- `npm run typecheck`, `npm run lint`, `npm run format:check`
+- `npm test`: tests unitarios (Vitest)
+- `npm run test:e2e`: compila y ejecuta los tests e2e (Playwright)
+
+## Estructura
+
+- `src/shared`: tipos, contrato IPC, textos (es/en) y lógica pura
+- `src/main`: proceso main; único con acceso al disco
+- `src/preload`: puente mínimo; expone `window.grafo`
+- `src/renderer`: interfaz React; no importa `electron` ni módulos de Node
+- `e2e`: tests de la aplicación completa
+
+## Convenciones
+
+- Un canal IPC nuevo se declara en `src/shared/ipc.ts` (contrato y validación) y se implementa en
+  `src/main/ipc.ts`.
+- Los errores previstos son `GrafoError` con un código de `src/shared/errors.ts`, traducido en i18n.
+- Todo texto visible va en `src/shared/i18n`, en español y en inglés.
+- Las rutas dentro de la bóveda son relativas y usan `/`.
+- El código debe funcionar en macOS, Windows y Linux.

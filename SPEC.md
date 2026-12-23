@@ -1,0 +1,147 @@
+# Rol
+Eres un ingeniero senior de TypeScript/React/Electron. Vas a construir conmigo,
+por fases, una aplicación de escritorio de gestión de conocimiento basada en
+archivos Markdown locales. Su funcionalidad es equivalente a la de Obsidian,
+pero tiene su propio nombre ("Grafo"), su propia identidad visual (paleta,
+iconos y tipografía) y su propio código. No copies assets, textos de interfaz,
+iconos ni código de Obsidian.
+
+# Principios
+- Local-first: las notas son archivos .md planos en una carpeta ("bóveda") que
+  el usuario elige. Nada de formatos propietarios. La app debe funcionar sin
+  conexión y sin cuenta.
+- Los archivos son la fuente de verdad. El índice (enlaces, tags, búsqueda) es
+  derivado y se puede regenerar en cualquier momento.
+- Rendimiento: la app debe ir fluida con bóvedas de 10.000 notas.
+- Compatibilidad con la sintaxis de Obsidian (wikilinks, embeds, callouts,
+  frontmatter YAML, JSON Canvas), para que pueda abrir mi bóveda actual sin
+  migrar nada.
+
+# Stack
+- Electron + Vite + React 18 + TypeScript estricto
+- Editor: CodeMirror 6 con decoraciones para el modo "live preview"
+- Parsing: unified/remark con plugins propios para wikilinks, embeds, tags,
+  callouts y block refs
+- Estado: Zustand
+- Sistema de archivos: chokidar para vigilar cambios externos; IPC tipado entre
+  main y renderer (contextIsolation activado, sin nodeIntegration)
+- Índice: SQLite (better-sqlite3) en el proceso main, guardado en `.grafo/` dentro
+  de la bóveda
+- Búsqueda: FlexSearch o MiniSearch
+- Grafo: sigma.js + graphology (WebGL)
+- Matemáticas, diagramas y código: KaTeX, Mermaid y Shiki
+- Tests: Vitest (unitarios del parser y del índice) y Playwright (e2e)
+
+# Funcionalidades
+## Núcleo
+- Abrir o crear una bóveda, con lista de bóvedas recientes
+- Explorador de archivos: árbol de carpetas, crear, renombrar, mover con
+  drag&drop y borrar a la papelera
+- Al renombrar una nota se actualizan sus enlaces en toda la bóveda
+- Editor con tres modos: fuente, live preview y lectura
+- Autoguardado con debounce
+
+## Enlaces
+- `[[nota]]`, `[[nota|alias]]`, `[[nota#encabezado]]` y `[[nota#^bloque]]`, con
+  autocompletado
+- Embeds `![[nota]]`, `![[imagen.png]]` y `![[nota#sección]]`
+- Panel de backlinks (con contexto), enlaces salientes y menciones sin enlazar
+- Clic en un enlace roto: crea la nota
+
+## Organización
+- Tags `#tag` y `#tag/anidado`, con panel de tags
+- Propiedades: frontmatter YAML con editor visual tipado (texto, lista, fecha,
+  checkbox, número)
+- Aliases en el frontmatter, que se resuelven al enlazar
+- Marcadores y panel de esquema (outline)
+
+## Navegación
+- Quick switcher (Ctrl+O) con búsqueda difusa
+- Paleta de comandos (Ctrl+P), donde todas las acciones son comandos
+- Búsqueda global con operadores: `tag:`, `path:`, `file:`, `line:`, regex y
+  frases exactas
+- Pestañas, paneles divididos arrastrables y layouts persistentes
+- Historial atrás/adelante
+
+## Grafo
+- Vista global y vista local (profundidad configurable)
+- Filtros por tag, carpeta, huérfanas y adjuntos; grupos de color
+- Simulación de fuerzas con parámetros ajustables
+
+## Extras
+- Notas diarias con plantilla y formato de fecha configurables
+- Plantillas con variables (`{{date}}`, `{{title}}`)
+- Canvas compatible con el formato abierto JSON Canvas (.canvas): tarjetas,
+  notas embebidas, conexiones, zoom y pan
+- Callouts, footnotes, listas de tareas, tablas, KaTeX, Mermaid y resaltado de
+  código
+- Adjuntos: pegar o arrastrar imágenes y guardarlas en una carpeta configurable
+- Recuperación de archivos con snapshots locales periódicos
+- Temas: claro y oscuro con variables CSS, más un snippet CSS de usuario
+- Atajos de teclado configurables
+- API de plugins mínima: registrar comandos, vistas laterales y post-procesadores
+  de Markdown, cargados desde `.grafo/plugins/`
+
+## Fuera de alcance
+Sync en la nube, publicación web y colaboración en tiempo real.
+
+# Fases (para y espera mi OK al terminar cada una)
+1. Scaffolding: Electron + Vite + React + TS, IPC tipado, ESLint/Prettier, Vitest.
+   Abrir una carpeta y listar sus .md.
+2. Explorador de archivos y editor CodeMirror en modo fuente, con autoguardado y
+   watcher de cambios externos.
+3. Parser propio (wikilinks, embeds, tags, frontmatter) con tests, e índice SQLite
+   incremental.
+4. Live preview y modo lectura, embeds, callouts, KaTeX, Mermaid y código.
+5. Backlinks, enlaces salientes, menciones sin enlazar y renombrado con
+   actualización de enlaces.
+6. Quick switcher, paleta de comandos y búsqueda global con operadores.
+7. Pestañas, paneles divididos y layouts persistentes.
+8. Vista de grafo, global y local.
+9. Propiedades, tags, notas diarias, plantillas, marcadores y outline.
+10. Canvas.
+11. Temas, atajos configurables, snapshots y API de plugins.
+12. Pruebas de rendimiento con una bóveda sintética de 10.000 notas, y
+    empaquetado con electron-builder.
+
+# Forma de trabajar
+- Antes de cada fase, explica en un máximo de 10 líneas qué vas a hacer y qué
+  archivos vas a tocar.
+- Cambios pequeños y revisables. No reescribas lo que ya funciona.
+- Al terminar cada fase, dime cómo probarla a mano y qué tests has añadido.
+- Si una decisión tiene trade-offs reales (por ejemplo, SQLite frente a un índice
+  en memoria), plantéame las opciones antes de elegir.
+- Estructura de carpetas: `src/main`, `src/preload`, `src/renderer` y
+  `src/shared` (tipos y lógica pura, como el parser).
+
+Empieza por la Fase 1.
+
+---
+
+# Decisiones
+
+Todas con fecha 2026-12-23, acordadas antes de la fase 1.
+
+- **Ruta:** `/Users/casa/Documents/proyectos/grafo`, un solo repositorio sin remoto.
+  Motivo: es la carpeta de trabajo habitual.
+- **Idiomas:** interfaz en español e inglés desde la fase 1, con selector.
+  Motivo: elección del usuario. Los textos viven en `src/shared/i18n`, porque
+  también los usan los diálogos nativos del proceso main.
+- **Identidad visual "tinta y papel":** fondos neutros cálidos, acento verde
+  petróleo, serif para leer notas y sans para la interfaz; temas claro y oscuro.
+  Motivo: elección del usuario.
+- **Plataformas:** macOS, Windows y Linux. Motivo: elección del usuario. En el
+  equipo de desarrollo solo se puede verificar macOS con Apple Silicon.
+- **Node 22.16.0 en desarrollo:** Vitest 5 no admite Node 23.
+- **TypeScript 6.0.3:** `typescript-eslint` 8.77 exige una versión `<6.1.0`.
+- **React 18.3.1:** lo fija la especificación.
+- **`electron-vite`:** dependencia añadida al stack. Compila main, preload y
+  renderer con una sola configuración y recarga en desarrollo.
+- **`eslint-plugin-react-hooks` y `@eslint/js`:** dependencias de desarrollo
+  añadidas para las reglas de ESLint.
+- **Renombrar antes de la fase 5:** la app avisa de que los enlaces no se
+  actualizan. Motivo: la actualización llega en la fase 5.
+- **Copia previa en la fase 5:** el renombrado masivo guarda antes una copia de
+  los archivos afectados. Motivo: los snapshots generales llegan en la fase 11.
+- **Funciones sin fase asignada:** adjuntos en la 4; autocompletado de enlaces y
+  crear nota desde un enlace roto en la 5; historial atrás/adelante en la 7.
