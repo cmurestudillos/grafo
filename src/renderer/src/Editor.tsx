@@ -1,9 +1,21 @@
 import { autocompletion } from '@codemirror/autocomplete';
-import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
+import {
+  defaultKeymap,
+  history,
+  historyField,
+  historyKeymap,
+  indentWithTab,
+} from '@codemirror/commands';
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
-import { Annotation, Compartment, EditorState } from '@codemirror/state';
-import { drawSelection, EditorView, highlightSpecialChars, keymap } from '@codemirror/view';
+import { Annotation, Compartment, EditorState, Transaction } from '@codemirror/state';
+import {
+  drawSelection,
+  EditorView,
+  highlightSpecialChars,
+  keymap,
+  type ViewUpdate,
+} from '@codemirror/view';
 import { tags } from '@lezer/highlight';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { imageExtensionOf } from '../../shared/images';
@@ -18,6 +30,10 @@ import { MarkdownView } from './markdown/MarkdownView';
 import { useAppStore, type Jump } from './store';
 
 interface Props {
+  /** Entrada del historial de la pestaña. */
+  entry: string;
+  /** Primera línea que se ve al abrir, desde 1. */
+  line: number;
   /** Contenido cargado del disco. Solo se aplica al cambiar `revision`. */
   text: string;
   revision: number;
@@ -27,11 +43,46 @@ interface Props {
   mode: EditorMode;
   /** Parte de la nota que hay que mostrar. */
   jump: Jump | null;
-  onEdit: (snapshot: () => string) => void;
+  /** Si está en el panel activo. */
+  isFocused: boolean;
 }
 
-/** Marca las recargas desde el disco, que no son cambios del usuario. */
-const fromDisk = Annotation.define<boolean>();
+/** Marca lo que no ha escrito el usuario en este editor: recargas y cambios de otro panel. */
+const external = Annotation.define<boolean>();
+
+const LINE_DELAY_MS = 300;
+const MAX_PARKED = 20;
+
+interface OpenEditor {
+  view: EditorView;
+  pathOf: () => string;
+}
+
+/** Editores a la vista. Los que muestran la misma nota se mantienen iguales. */
+const editors = new Set<OpenEditor>();
+
+/** Cursor e historial de deshacer de los editores que se han dejado de ver, por su entrada. */
+const parked = new Map<string, { doc: string }>();
+
+function park(entry: string, state: EditorState): void {
+  parked.delete(entry);
+  parked.set(entry, state.toJSON({ history: historyField }) as { doc: string });
+  const [oldest] = parked.keys();
+  if (parked.size > MAX_PARKED && oldest !== undefined) parked.delete(oldest);
+}
+
+/** Lleva lo escrito en un editor a los demás de la misma nota. */
+function mirror({ view, startState, state, changes }: ViewUpdate, path: string): void {
+  for (const { view: other, pathOf } of editors) {
+    if (other === view || pathOf() !== path) continue;
+    const isSame = other.state.doc.length === startState.doc.length;
+    other.dispatch({
+      changes: isSame ? changes : { from: 0, to: other.state.doc.length, insert: state.doc },
+      // Deshacer en un panel solo deshace lo que se ha escrito en él.
+      annotations: [external.of(true), Transaction.addToHistory.of(false)],
+    });
+  }
+}
 
 const labelling = new Compartment();
 const previewing = new Compartment();
@@ -114,6 +165,8 @@ function blocksOf(reading: HTMLElement): NodeListOf<HTMLElement> {
 }
 
 export function Editor({
+  entry,
+  line: firstLine,
   text,
   revision,
   label,
@@ -121,113 +174,149 @@ export function Editor({
   path,
   mode,
   jump,
-  onEdit,
+  isFocused,
 }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   const reading = useRef<HTMLDivElement>(null);
   /** Línea que se ve arriba: se conserva al cambiar de modo. */
-  const topLine = useRef(1);
+  const topLine = useRef(firstLine);
+  const lineTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  /** Si el editor ya tiene contenido. */
+  const isLoaded = useRef(false);
   const isReading = mode === 'reading';
   /** Lo que muestra el modo lectura. En los demás no se actualiza. */
-  const [readingText, setReadingText] = useState(text);
-  const latest = useRef({ text, label, completionsLabel, path, mode, onEdit });
+  const [readingText, setReadingText] = useState(() => useAppStore.getState().textOf(path));
+  const latest = useRef({ entry, text, label, completionsLabel, path, mode });
 
   useEffect(() => {
-    latest.current = { text, label, completionsLabel, path, mode, onEdit };
+    latest.current = { entry, text, label, completionsLabel, path, mode };
   });
+
+  const saveLine = useCallback(() => {
+    clearTimeout(lineTimer.current);
+    useAppStore.getState().rememberLine(latest.current.entry, topLine.current);
+  }, []);
+  /** Mientras se desplaza la nota no hace falta anotar cada línea. */
+  const scrolledTo = useCallback(
+    (line: number) => {
+      topLine.current = line;
+      clearTimeout(lineTimer.current);
+      lineTimer.current = setTimeout(saveLine, LINE_DELAY_MS);
+    },
+    [saveLine],
+  );
 
   useEffect(() => {
     if (host.current === null) return;
     const editor = new EditorView({ parent: host.current });
+    const opened: OpenEditor = { view: editor, pathOf: () => latest.current.path };
     view.current = editor;
+    editors.add(opened);
     return () => {
+      park(latest.current.entry, editor.state);
+      saveLine();
+      editors.delete(opened);
       view.current = null;
+      isLoaded.current = false;
       editor.destroy();
     };
-  }, []);
+  }, [saveLine]);
 
   useEffect(() => {
     const editor = view.current;
     if (editor === null) return;
-    const { text: content } = latest.current;
-    const separator = lineSeparatorOf(content);
+    const content = useAppStore.getState().textOf(latest.current.path);
+    // Siempre la del archivo: todos los editores de la nota deben contar igual las posiciones.
+    const separator = lineSeparatorOf(latest.current.text);
 
-    if (revision > 0 && editor.state.lineBreak === separator) {
+    if (isLoaded.current && editor.state.lineBreak === separator) {
       // Como un cambio más, para poder deshacer la recarga y conservar la posición.
       const { anchor } = editor.state.selection.main;
       const insert = editor.state.toText(content);
       editor.dispatch({
         changes: { from: 0, to: editor.state.doc.length, insert },
         selection: { anchor: Math.min(anchor, insert.length) },
-        annotations: fromDisk.of(true),
+        annotations: external.of(true),
       });
       return;
     }
 
+    const config = {
+      extensions: [
+        EditorState.lineSeparator.of(separator),
+        EditorView.clipboardInputFilter.of((pasted, state) =>
+          pasted.replace(/\r\n?|\n/g, state.lineBreak),
+        ),
+        history(),
+        drawSelection(),
+        highlightSpecialChars(),
+        EditorView.lineWrapping,
+        markdown({ base: markdownLanguage, extensions: noteSyntax }),
+        syntaxHighlighting(highlighting),
+        autocompletion({ override: [linkCompletion], icons: false }),
+        EditorState.phrases.of({ Completions: latest.current.completionsLabel }),
+        keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
+        theme,
+        labelling.of(labelled(latest.current.label)),
+        locating.of(notePath.of(latest.current.path)),
+        previewing.of(latest.current.mode === 'live' ? livePreview : []),
+        EditorView.domEventObservers({
+          scroll: (_event, target) => {
+            // Oculto en el modo lectura, el editor no tiene altura ni posición.
+            if (target.scrollDOM.clientHeight === 0) return;
+            const { from } = target.lineBlockAtHeight(target.scrollDOM.scrollTop);
+            scrolledTo(target.state.doc.lineAt(from).number);
+          },
+        }),
+        EditorView.domEventHandlers({
+          paste: (event, target) => {
+            const images = imagesOf(event.clipboardData);
+            // Al copiar de un documento llega texto y su captura: vale el texto.
+            if (images.length === 0 || event.clipboardData?.getData('text/plain')) return false;
+            event.preventDefault();
+            void insertImages(target, images, () => view.current === target);
+            return true;
+          },
+          drop: (event, target) => {
+            const images = imagesOf(event.dataTransfer);
+            if (images.length === 0) return false;
+            event.preventDefault();
+            const position = target.posAtCoords({ x: event.clientX, y: event.clientY });
+            if (position !== null) target.dispatch({ selection: { anchor: position } });
+            target.focus();
+            void insertImages(target, images, () => view.current === target);
+            return true;
+          },
+        }),
+        EditorView.updateListener.of((update) => {
+          if (!update.docChanged) return;
+          if (latest.current.mode === 'reading') setReadingText(update.state.doc.toString());
+          if (update.transactions.some((change) => change.annotation(external))) return;
+          // El estado es inmutable: el texto se obtiene solo cuando toca guardar.
+          const { state } = update;
+          const { path: edited } = latest.current;
+          useAppStore.getState().editNote(edited, () => state.sliceDoc());
+          mirror(update, edited);
+        }),
+      ],
+    };
+    const previous = parked.get(latest.current.entry);
     editor.setState(
-      EditorState.create({
-        doc: content,
-        extensions: [
-          EditorState.lineSeparator.of(separator),
-          EditorView.clipboardInputFilter.of((pasted, state) =>
-            pasted.replace(/\r\n?|\n/g, state.lineBreak),
-          ),
-          history(),
-          drawSelection(),
-          highlightSpecialChars(),
-          EditorView.lineWrapping,
-          markdown({ base: markdownLanguage, extensions: noteSyntax }),
-          syntaxHighlighting(highlighting),
-          autocompletion({ override: [linkCompletion], icons: false }),
-          EditorState.phrases.of({ Completions: latest.current.completionsLabel }),
-          keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
-          theme,
-          labelling.of(labelled(latest.current.label)),
-          locating.of(notePath.of(latest.current.path)),
-          previewing.of(latest.current.mode === 'live' ? livePreview : []),
-          EditorView.domEventObservers({
-            scroll: (_event, target) => {
-              // Oculto en el modo lectura, el editor no tiene altura ni posición.
-              if (target.scrollDOM.clientHeight === 0) return;
-              const { from } = target.lineBlockAtHeight(target.scrollDOM.scrollTop);
-              topLine.current = target.state.doc.lineAt(from).number;
-            },
-          }),
-          EditorView.domEventHandlers({
-            paste: (event, target) => {
-              const images = imagesOf(event.clipboardData);
-              // Al copiar de un documento llega texto y su captura: vale el texto.
-              if (images.length === 0 || event.clipboardData?.getData('text/plain')) return false;
-              event.preventDefault();
-              void insertImages(target, images, () => view.current === target);
-              return true;
-            },
-            drop: (event, target) => {
-              const images = imagesOf(event.dataTransfer);
-              if (images.length === 0) return false;
-              event.preventDefault();
-              const position = target.posAtCoords({ x: event.clientX, y: event.clientY });
-              if (position !== null) target.dispatch({ selection: { anchor: position } });
-              target.focus();
-              void insertImages(target, images, () => view.current === target);
-              return true;
-            },
-          }),
-          EditorView.updateListener.of((update) => {
-            if (!update.docChanged) return;
-            if (latest.current.mode === 'reading') setReadingText(update.state.doc.toString());
-            if (update.transactions.some((change) => change.annotation(fromDisk))) return;
-            // El estado es inmutable: el texto se obtiene solo cuando toca guardar.
-            const { state } = update;
-            latest.current.onEdit(() => state.sliceDoc());
-          }),
-        ],
-      }),
+      // Si la nota ha cambiado mientras no se veía, lo guardado ya no vale.
+      previous?.doc === content
+        ? EditorState.fromJSON(previous, config, { history: historyField })
+        : EditorState.create({ ...config, doc: content }),
     );
+    isLoaded.current = true;
     setReadingText(editor.state.doc.toString());
     syncFocus(editor);
-  }, [revision]);
+    if (topLine.current > 1) {
+      const line = editor.state.doc.line(Math.min(topLine.current, editor.state.doc.lines));
+      editor.dispatch({ effects: EditorView.scrollIntoView(line.from, { y: 'start' }) });
+      if (reading.current) showLine(reading.current, line.number);
+    }
+  }, [revision, scrolledTo]);
 
   useEffect(() => {
     view.current?.dispatch({ effects: locating.reconfigure(notePath.of(path)) });
@@ -259,16 +348,17 @@ export function Editor({
       effects: EditorView.scrollIntoView(line.from, { y: 'start' }),
     });
     if (reading.current) showLine(reading.current, line.number);
-    topLine.current = line.number;
-  }, [jump]);
+    scrolledTo(line.number);
+    useAppStore.getState().jumped();
+  }, [jump, scrolledTo]);
 
   const focusRequested = useAppStore((state) => state.focusRequested);
   useEffect(() => {
-    if (!focusRequested) return;
+    if (!focusRequested || !isFocused) return;
     if (reading.current) reading.current.focus({ preventScroll: true });
     else view.current?.focus();
     useAppStore.getState().noteFocused();
-  }, [focusRequested]);
+  }, [focusRequested, isFocused]);
 
   const onToggleTask = useCallback((line: number) => {
     if (view.current) toggleTask(view.current, line);
@@ -289,7 +379,7 @@ export function Editor({
           role="article"
           aria-label={label}
           onScroll={({ currentTarget }) => {
-            topLine.current = topLineOf(currentTarget) ?? topLine.current;
+            scrolledTo(topLineOf(currentTarget) ?? topLine.current);
           }}
         >
           <MarkdownView text={readingText} path={path} onToggleTask={onToggleTask} />

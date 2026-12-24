@@ -5,6 +5,7 @@ import type { Messages } from '../../shared/i18n';
 import { noteNameOf, parentOf } from '../../shared/paths';
 import { parseQuery } from '../../shared/search/query';
 import type { FoundNote, SearchResults } from '../../shared/types';
+import { onOpen } from './openClicks';
 import { useAppStore } from './store';
 
 const DELAY_MS = 150;
@@ -112,7 +113,7 @@ function Result({ note, messages }: Props & { note: FoundNote }) {
         type="button"
         className="found"
         title={note.path}
-        onClick={() => void openNote(note.path)}
+        {...onOpen((inNewTab) => openNote(note.path, inNewTab))}
       >
         {noteNameOf(note.path)} <small>{parentOf(note.path)}</small>
       </button>
@@ -121,7 +122,7 @@ function Result({ note, messages }: Props & { note: FoundNote }) {
           key={line}
           type="button"
           className="context"
-          onClick={() => void openNoteAt(note.path, line)}
+          {...onOpen((inNewTab) => openNoteAt(note.path, line, inNewTab))}
         >
           {before}
           <mark>{match}</mark>

@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import type { Messages } from '../../shared/i18n';
 import { noteNameOf } from '../../shared/paths';
 import type { Excerpt, Mention, Mentions, NoteLinks } from '../../shared/types';
+import { onOpen } from './openClicks';
 import { useAppStore } from './store';
 
 interface Props {
@@ -40,7 +41,9 @@ export function LinksPanel({ path, messages }: Props) {
                 type="button"
                 className={destination === null ? 'outgoing broken' : 'outgoing'}
                 title={destination ?? messages.linkBroken}
-                onClick={() => void followLink(path, { kind, target, heading: null, block: null })}
+                {...onOpen((inNewTab) =>
+                  followLink(path, { kind, target, heading: null, block: null }, inNewTab),
+                )}
               >
                 {destination === null ? target : noteNameOf(destination)}
               </button>
@@ -154,7 +157,7 @@ function Excerpts<T extends Excerpt>({
           <button
             type="button"
             className="context"
-            onClick={() => void openNoteAt(item.path, item.line)}
+            {...onOpen((inNewTab) => openNoteAt(item.path, item.line, inNewTab))}
           >
             {item.before}
             <mark>{item.match}</mark>

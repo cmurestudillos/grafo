@@ -6,12 +6,14 @@ import { useAppStore } from './store';
 interface Props {
   id: CommandId;
   messages: Messages;
+  /** Por defecto, si la acción está disponible en el panel activo. */
+  isEnabled?: boolean;
   /** El icono. */
   children: ReactNode;
 }
 
-export function CommandButton({ id, messages, children }: Props) {
-  const canRun = useAppStore((state) => isAvailable(id, state));
+export function CommandButton({ id, messages, isEnabled, children }: Props) {
+  const canRun = useAppStore((state) => isEnabled ?? isAvailable(id, state));
   const label = labelOf(id, messages);
   const shortcut = shortcutOf(id, messages);
   return (

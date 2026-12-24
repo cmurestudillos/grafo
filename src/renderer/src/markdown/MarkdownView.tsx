@@ -15,6 +15,7 @@ import { decodeUrl, EXTERNAL_URL } from '../../../shared/parser';
 import { splitSubpath } from '../../../shared/parser/linkText';
 import { findSection } from '../../../shared/parser/section';
 import { NOTE_EXTENSION, noteNameOf } from '../../../shared/paths';
+import { onOpen } from '../openClicks';
 import { useAppStore } from '../store';
 import { CodeBlock, DiagramBlock, Formula } from './blocks';
 import { Image, VaultImage } from './images';
@@ -246,10 +247,7 @@ function InternalLink({
       href="#"
       className={isBroken ? 'internal broken' : 'internal'}
       draggable={false}
-      onClick={(event) => {
-        event.preventDefault();
-        void followLink(path, { kind, target, heading, block });
-      }}
+      {...onOpen((inNewTab) => followLink(path, { kind, target, heading, block }, inNewTab))}
     >
       {children}
     </a>

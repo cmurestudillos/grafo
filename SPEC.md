@@ -252,3 +252,24 @@ Acordadas en la fase 6, el 2026-12-24:
 - **Notas recientes:** solo las de la sesión en curso.
 - **Cierre al arrancar:** si la interfaz todavía no escucha, la ventana se cierra sin preguntar.
   Motivo: aparecía un aviso falso de cambios sin guardar.
+
+Acordadas en la fase 7, el 2026-12-24:
+
+- **Dónde se abren las notas:** en la pestaña visible del panel activo; con Ctrl/Cmd+clic o el botón
+  central, en una nueva. Motivo: elección del usuario; mantiene pocas pestañas y da sentido al
+  historial.
+- **La misma nota en varios paneles:** se permite y va sincronizada, con un único guardado. Motivo:
+  elección del usuario. Deshacer en un panel solo deshace lo escrito en él.
+- **Cada pestaña** recuerda su modo, su historial (50 notas) y su posición. Las nuevas empiezan con el
+  último modo elegido. El historial de deshacer se conserva al cambiar de pestaña en las 20 últimas,
+  si la nota no ha cambiado mientras tanto; no sobrevive al reinicio.
+- **Cerrar sin perder cambios:** si una nota no se puede guardar, su pestaña no se cierra ni se
+  sustituye, y lleva una marca.
+- **Disposición guardada:** un archivo por bóveda en los datos de la aplicación, no en la bóveda.
+  Motivo: es propia de cada equipo. Se olvida al quitar la bóveda de las recientes. Las notas que ya
+  no existen se descartan y un archivo dañado se ignora.
+- **Atajos:** Ctrl/Cmd+T y W para abrir y cerrar pestañas; Ctrl+Tab y Ctrl+Mayús+Tab para
+  recorrerlas; atrás y adelante con ⌥⌘← y ⌥⌘→ en macOS y Alt+← y Alt+→ en los demás. Dividir no
+  tiene atajo: la tecla habitual no es cómoda en el teclado español.
+- **Menú propio:** sustituye al de Electron, en el que Ctrl/Cmd+W cierra la ventana. Ahora la cierra
+  Mayús+Ctrl/Cmd+W.

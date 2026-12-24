@@ -1,8 +1,10 @@
 import type { Messages } from '../../shared/i18n';
+import { canTravel, type HistoryEntry, type Tab } from '../../shared/layout';
 import { noteNameOf } from '../../shared/paths';
 import { EDITOR_MODES } from '../../shared/types';
 import { runCommand } from './commands';
-import { LinksIcon } from './icons';
+import { CommandButton } from './CommandButton';
+import { BackIcon, ForwardIcon, LinksIcon } from './icons';
 import { Editor } from './Editor';
 import type { NoteState } from './noteSession';
 import { useAppStore } from './store';
@@ -12,16 +14,27 @@ interface Props {
   messages: Messages;
 }
 
-export function NotePane({ note, messages }: Props) {
-  const mode = useAppStore((state) => state.settings?.editorMode ?? 'live');
-  const jump = useAppStore((state) => state.jump);
+interface PaneProps extends Props {
+  tab: Tab;
+  entry: HistoryEntry;
+  isFocused: boolean;
+}
+
+export function NotePane({ tab, entry, note, isFocused, messages }: PaneProps) {
+  const { mode } = tab;
+  const jump = useAppStore(({ jump: to }) => (to?.entry === entry.id ? to.to : null));
   const isPanelOpen = useAppStore((state) => state.settings?.linksPanel ?? false);
-  const { editNote } = useAppStore.getState();
   const name = noteNameOf(note.path);
 
   return (
     <section className="note">
       <header>
+        <CommandButton id="go-back" messages={messages} isEnabled={canTravel(tab, -1)}>
+          <BackIcon />
+        </CommandButton>
+        <CommandButton id="go-forward" messages={messages} isEnabled={canTravel(tab, 1)}>
+          <ForwardIcon />
+        </CommandButton>
         <h2>{name}</h2>
         <small role="status">{messages.saveStatus[note.status]}</small>
         <div className="modes" role="group" aria-label={messages.editorMode}>
@@ -53,6 +66,8 @@ export function NotePane({ note, messages }: Props) {
       </header>
       <SaveProblem note={note} messages={messages} />
       <Editor
+        entry={entry.id}
+        line={entry.line}
         text={note.text}
         revision={note.revision}
         label={messages.editorLabel(name)}
@@ -60,13 +75,13 @@ export function NotePane({ note, messages }: Props) {
         path={note.path}
         mode={mode}
         jump={jump}
-        onEdit={editNote}
+        isFocused={isFocused}
       />
     </section>
   );
 }
 
-function SaveProblem({ note: { conflict, status }, messages }: Props) {
+function SaveProblem({ note: { path, conflict, status }, messages }: Props) {
   const { resolveConflict, retrySave, discardChanges } = useAppStore.getState();
 
   if (conflict) {
@@ -74,15 +89,27 @@ function SaveProblem({ note: { conflict, status }, messages }: Props) {
     return (
       <div className="conflict" role="alert">
         <p>{isDeleted ? messages.conflictDeleted : messages.conflictChanged}</p>
-        <button type="button" className="secondary" onClick={() => void resolveConflict('mine')}>
+        <button
+          type="button"
+          className="secondary"
+          onClick={() => void resolveConflict(path, 'mine')}
+        >
           {isDeleted ? messages.restoreNote : messages.keepMine}
         </button>
         {!isDeleted && (
-          <button type="button" className="secondary" onClick={() => void resolveConflict('copy')}>
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => void resolveConflict(path, 'copy')}
+          >
             {messages.saveMineAsCopy}
           </button>
         )}
-        <button type="button" className="secondary" onClick={() => void resolveConflict('disk')}>
+        <button
+          type="button"
+          className="secondary"
+          onClick={() => void resolveConflict(path, 'disk')}
+        >
           {isDeleted ? messages.discardMine : messages.loadDisk}
         </button>
       </div>
@@ -92,10 +119,10 @@ function SaveProblem({ note: { conflict, status }, messages }: Props) {
     return (
       <div className="conflict" role="alert">
         <p>{messages.saveFailed}</p>
-        <button type="button" className="secondary" onClick={() => void retrySave()}>
+        <button type="button" className="secondary" onClick={() => void retrySave(path)}>
           {messages.retry}
         </button>
-        <button type="button" className="secondary" onClick={() => void discardChanges()}>
+        <button type="button" className="secondary" onClick={() => void discardChanges(path)}>
           {messages.discardMine}
         </button>
       </div>

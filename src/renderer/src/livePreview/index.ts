@@ -20,6 +20,7 @@ import { EXTERNAL_URL, decodeUrl } from '../../../shared/parser';
 import { parseLinkText, splitSubpath } from '../../../shared/parser/linkText';
 import type { LinkTarget } from '../../../shared/links';
 import { LinkWatcher } from '../markdown/links';
+import { wantsNewTab } from '../commands';
 import { useAppStore, type Subpath } from '../store';
 import { MarkdownWidget, MarkWidget, notePath, TaskWidget } from './widgets';
 
@@ -353,19 +354,19 @@ const inline = ViewPlugin.fromClass(
 /** Abre un enlace ya formateado. Los que muestran su sintaxis se están editando. */
 const linkClicks = EditorView.domEventHandlers({
   mousedown(event, view) {
-    if (event.button !== 0 || !(event.target instanceof Element)) return false;
+    if (event.button > 1 || !(event.target instanceof Element)) return false;
     const target = event.target.closest('[data-live-link]')?.getAttribute('data-live-link');
     if (target === null || target === undefined) return false;
     event.preventDefault();
-    openTarget(view.state.facet(notePath), target);
+    openTarget(view.state.facet(notePath), target, wantsNewTab(event));
     return true;
   },
 });
 
-function openTarget(path: string, target: string): void {
+function openTarget(path: string, target: string, inNewTab: boolean): void {
   const { followLink, openWeb } = useAppStore.getState();
   const link = internalLinkOf(target);
-  if (link) void followLink(path, link);
+  if (link) void followLink(path, link, inNewTab);
   else void openWeb(target.replace(/^<|>$/g, ''));
 }
 

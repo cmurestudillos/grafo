@@ -3,6 +3,7 @@ import { app, BrowserWindow } from 'electron';
 import { languageFromLocale, messagesFor } from '../shared/i18n';
 import { registerIpc } from './ipc';
 import { registerImageScheme, serveImages } from './images';
+import { installMenu } from './menu';
 import { SettingsStore } from './settings';
 import { createMainWindow } from './window';
 
@@ -22,8 +23,10 @@ async function start(): Promise<void> {
     settings,
     join(app.getPath('userData'), 'indexes'),
     join(app.getPath('userData'), 'backups'),
+    join(app.getPath('userData'), 'layouts'),
   );
   serveImages(() => vault.root);
+  installMenu(messagesFor(settings.current.language));
   const openWindow = (): void => {
     createMainWindow(() => messagesFor(settings.current.language));
   };

@@ -18,6 +18,16 @@ describe('commandFor', () => {
     expect(commandFor(press('o', { ctrlKey: true, altKey: true }), false)).toBeNull();
     expect(commandFor(press('o'), false)).toBeNull();
   });
+
+  it('distingue ⌃ de ⌘ y admite un atajo por sistema', () => {
+    expect(commandFor(press('Tab', { ctrlKey: true }), true)).toBe('next-tab');
+    expect(commandFor(press('Tab', { ctrlKey: true, shiftKey: true }), false)).toBe('previous-tab');
+    expect(commandFor(press('Tab', { metaKey: true }), true)).toBeNull();
+    expect(commandFor(press('ArrowLeft', { altKey: true }), false)).toBe('go-back');
+    expect(commandFor(press('ArrowLeft', { altKey: true }), true)).toBeNull();
+    expect(commandFor(press('ArrowLeft', { altKey: true, metaKey: true }), true)).toBe('go-back');
+    expect(commandFor(press('o', { ctrlKey: true, metaKey: true }), false)).toBeNull();
+  });
 });
 
 describe('availableCommands', () => {

@@ -5,9 +5,9 @@ import { runCommand } from './commands';
 import { CommandButton } from './CommandButton';
 import { FilesIcon, NewFolderIcon, NewNoteIcon, RebuildIcon, SearchIcon } from './icons';
 import { LinksPanel } from './LinksPanel';
-import { NotePane } from './NotePane';
 import { SearchPanel } from './SearchPanel';
 import { useAppStore } from './store';
+import { Workspace } from './Workspace';
 
 interface Props {
   vault: OpenedVault;
@@ -16,7 +16,6 @@ interface Props {
 
 export function VaultView({ vault, messages }: Props) {
   const note = useAppStore((state) => state.note);
-  const noteId = useAppStore((state) => state.noteId);
   const indexStatus = useAppStore((state) => state.indexStatus);
   const isPanelOpen = useAppStore((state) => state.settings?.linksPanel ?? false);
   const sidebar = useAppStore((state) => state.sidebar);
@@ -74,11 +73,7 @@ export function VaultView({ vault, messages }: Props) {
           </button>
         </footer>
       </aside>
-      {note ? (
-        <NotePane key={noteId} note={note} messages={messages} />
-      ) : (
-        <p className="no-note">{messages.noOpenNote}</p>
-      )}
+      <Workspace messages={messages} />
       {note && isPanelOpen && <LinksPanel key={note.path} path={note.path} messages={messages} />}
     </main>
   );

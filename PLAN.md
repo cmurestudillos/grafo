@@ -59,9 +59,9 @@ Terminada cuando: todas las acciones son comandos y la búsqueda cubre los opera
 
 ## Fase 7. Pestañas y paneles
 
-- [ ] Pestañas y paneles divididos arrastrables
-- [ ] Layouts persistentes
-- [ ] Historial atrás/adelante
+- [x] Pestañas y paneles divididos arrastrables
+- [x] Layouts persistentes
+- [x] Historial atrás/adelante
 
 Terminada cuando: al reiniciar se recupera la disposición anterior.
 

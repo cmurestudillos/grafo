@@ -4,7 +4,7 @@ import type { Messages } from '../../shared/i18n';
 import { isInside, parentOf } from '../../shared/paths';
 import { indexTree, visibleRows, type TreeRow } from '../../shared/tree';
 import type { NoteListing } from '../../shared/types';
-import { labelOf, runCommand, type CommandId } from './commands';
+import { labelOf, runCommand, wantsNewTab, type CommandId } from './commands';
 import { ContextMenu, type MenuItem } from './ContextMenu';
 import { ChevronIcon } from './icons';
 import { useAppStore } from './store';
@@ -95,10 +95,10 @@ export function FileTree({ listing, messages }: Props) {
   const activeIndex = rows.findIndex((row) => row.path === activePath);
   const activeRow = rows[activeIndex];
 
-  const activate = (row: TreeRow): void => {
+  const activate = (row: TreeRow, inNewTab = false): void => {
     setActivePath(row.path);
     if (row.kind === 'folder') actions.toggleFolder(row.path);
-    else void actions.openNote(row.path);
+    else void actions.openNote(row.path, inNewTab);
   };
 
   const goTo = (position: number): void => {
@@ -262,8 +262,15 @@ export function FileTree({ listing, messages }: Props) {
                   top: position * ROW_HEIGHT,
                   paddingLeft: 10 + row.depth * 16 + (isFolder ? 0 : 20),
                 }}
-                onClick={() => {
-                  if (row.path !== renamingPath) activate(row);
+                onClick={(event) => {
+                  if (row.path !== renamingPath) activate(row, wantsNewTab(event));
+                }}
+                onMouseDown={(event) => {
+                  // El botón central activaría el desplazamiento automático.
+                  if (event.button === 1) event.preventDefault();
+                }}
+                onAuxClick={(event) => {
+                  if (event.button === 1 && !isFolder) activate(row, true);
                 }}
                 onContextMenu={(event) => {
                   onContextMenu(event, row);

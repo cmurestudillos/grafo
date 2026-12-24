@@ -44,6 +44,8 @@ export class NoteSession {
   #version: string | null;
   /** Obtiene el texto sin guardar. Es una función para no serializar la nota en cada tecla. */
   #pending: (() => string) | null = null;
+  /** Último texto escrito desde la última carga, esté guardado o no. */
+  #written: (() => string) | null = null;
   #timer: ReturnType<typeof setTimeout> | undefined;
   #queue: Promise<unknown> = Promise.resolve();
   #closed = false;
@@ -63,8 +65,14 @@ export class NoteSession {
     return this.#pending !== null;
   }
 
+  /** Lo que se ve ahora mismo en el editor. */
+  get currentText(): string {
+    return this.#written?.() ?? this.#state.text;
+  }
+
   edit(snapshot: () => string): void {
     if (this.#closed) return;
+    this.#written = snapshot;
     this.#pending = snapshot;
     if (this.#state.status === 'saved') this.#update({ status: 'dirty' });
     this.#schedule(AUTOSAVE_DELAY_MS);
@@ -188,6 +196,7 @@ export class NoteSession {
       return;
     }
     this.#version = content.version;
+    this.#written = null;
     this.#update({
       text: content.text,
       revision: this.#state.revision + 1,

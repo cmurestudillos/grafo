@@ -426,6 +426,200 @@ small {
   background: var(--line);
 }
 
+.workspace {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.pane {
+  display: flex;
+  position: absolute;
+  flex-direction: column;
+  container-type: inline-size;
+}
+
+.pane-body {
+  display: grid;
+  position: relative;
+  flex: 1;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  min-height: 0;
+}
+
+.tab-bar {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  align-items: center;
+  padding: 6px 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.tabs {
+  display: flex;
+  min-width: 0;
+}
+
+.tab {
+  display: flex;
+  position: relative;
+  flex: 0 1 auto;
+  align-items: center;
+  min-width: 44px;
+  max-width: 180px;
+  margin-bottom: -1px;
+  border: 1px solid transparent;
+  border-radius: 5px 5px 0 0;
+  color: var(--ink-muted);
+}
+
+.tab.active {
+  border-color: var(--line);
+  border-bottom-color: var(--paper);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.pane.focused .tab.active {
+  box-shadow: inset 0 2px var(--accent);
+}
+
+.tab button {
+  border: 0;
+  background: none;
+  color: inherit;
+}
+
+.tab [role='tab'] {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 5px 4px 5px 10px;
+  overflow: hidden;
+  font-size: 13px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tab .problem {
+  color: var(--warning);
+  font-weight: 700;
+}
+
+.tab .close {
+  display: grid;
+  flex: none;
+  margin-right: 4px;
+  padding: 3px;
+  border-radius: 3px;
+  opacity: 0;
+}
+
+.tab.active .close,
+.tab:hover .close,
+.tab .close:focus-visible {
+  opacity: 1;
+}
+
+.tab .close:hover {
+  background: var(--line);
+}
+
+.tab .close .icon {
+  width: 12px;
+  height: 12px;
+  stroke: currentColor;
+}
+
+.tab.drop-before::before,
+.tab.drop-after::after {
+  position: absolute;
+  z-index: 1;
+  top: 3px;
+  bottom: 3px;
+  width: 2px;
+  background: var(--accent);
+  content: '';
+}
+
+.tab.drop-before::before {
+  left: -2px;
+}
+
+.tab.drop-after::after {
+  right: -2px;
+}
+
+.divider {
+  position: absolute;
+  z-index: 2;
+  touch-action: none;
+}
+
+.divider::after {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  background: var(--line);
+  content: '';
+}
+
+.divider.row {
+  width: 9px;
+  margin-left: -4px;
+  cursor: col-resize;
+}
+
+.divider.row::after {
+  width: 1px;
+}
+
+.divider.column {
+  height: 9px;
+  margin-top: -4px;
+  cursor: row-resize;
+}
+
+.divider.column::after {
+  height: 1px;
+}
+
+.divider:hover::after,
+.divider:focus-visible::after {
+  background: var(--accent);
+}
+
+.drop-zone {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+}
+
+.drop-place {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  pointer-events: none;
+}
+
+.drop-place.left {
+  right: 50%;
+}
+
+.drop-place.right {
+  left: 50%;
+}
+
+.drop-place.top {
+  bottom: 50%;
+}
+
+.drop-place.bottom {
+  top: 50%;
+}
+
 .note {
   display: flex;
   flex-direction: column;
@@ -1204,4 +1398,29 @@ summary.callout-title {
 .search dd {
   margin: 0;
   color: var(--ink-muted);
+}
+
+/* En un panel estrecho, el nombre de la nota ya está en la pestaña. */
+@container (width < 520px) {
+  .note > header {
+    gap: 4px;
+    padding-inline: 10px;
+  }
+
+  .note > header h2,
+  .note > header small {
+    display: none;
+  }
+
+  .note > header .modes {
+    flex: 0 1 auto;
+    margin-left: auto;
+  }
+
+  .modes button {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 }

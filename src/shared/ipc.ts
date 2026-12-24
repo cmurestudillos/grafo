@@ -1,4 +1,5 @@
 import { GrafoError, type ErrorCode } from './errors';
+import { parseLayout, type Layout } from './layout';
 import type { LinkTarget } from './links';
 import {
   EDITOR_MODES,
@@ -37,6 +38,9 @@ export interface IpcContract {
   'vault:open-recent': { args: [path: string]; result: OpenedVault };
   'vault:forget-recent': { args: [path: string]; result: AppSettings };
   'vault:close': { args: []; result: null };
+  /** Pestañas y paneles de la bóveda abierta. `null` si no hay nada guardado. */
+  'layout:load': { args: []; result: Layout | null };
+  'layout:save': { args: [layout: Layout]; result: null };
   'note:read': { args: [path: string]; result: NoteContent };
   /** Solo escribe si el disco sigue en `expected`; `null` significa que no debe existir. */
   'note:save': {
@@ -170,6 +174,8 @@ const isMentionRef: Guard<MentionRef> = (value): value is MentionRef =>
   'end' in value &&
   isPosition(value.end);
 
+const isLayout: Guard<Layout> = (value): value is Layout => parseLayout(value) !== null;
+
 export const isLanguage: Guard<Language> = (value): value is Language =>
   LANGUAGES.some((language) => language === value);
 
@@ -183,6 +189,8 @@ const ARGUMENT_GUARDS: { [C in IpcChannel]: Guards<IpcArgs<C>> } = {
   'vault:open-recent': [isPath],
   'vault:forget-recent': [isPath],
   'vault:close': [],
+  'layout:load': [],
+  'layout:save': [isLayout],
   'note:read': [isPath],
   'note:save': [isPath, isText, isVersion],
   'note:save-copy': [isPath, isText],

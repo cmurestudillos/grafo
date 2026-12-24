@@ -16,6 +16,8 @@ import { baseNameOf, noteNameOf } from '../shared/paths';
 import type { EntryChange, EntryMove, OpenedVault, VaultChange } from '../shared/types';
 import { loadWebImage } from './images';
 import { Indexer } from './indexer/indexer';
+import { LayoutStore } from './layouts';
+import { installMenu } from './menu';
 import { vaultName, type SettingsStore } from './settings';
 import { createVaultFolder } from './vault/createVault';
 import {
@@ -46,13 +48,17 @@ export function registerIpc(
   settings: SettingsStore,
   indexFolder: string,
   backupFolder: string,
+  layoutFolder: string,
 ): VaultSession {
   const indexer = new Indexer(indexFolder, (status) => {
     broadcast('index:status', status);
   });
-  const pruneIndexes = (): Promise<void> =>
-    indexer.prune(settings.current.recentVaults.map(({ path }) => path));
-  void pruneIndexes();
+  const layouts = new LayoutStore(layoutFolder);
+  const forgetOldVaults = async (): Promise<void> => {
+    const vaults = settings.current.recentVaults.map(({ path }) => path);
+    await Promise.all([indexer.prune(vaults), layouts.prune(vaults)]);
+  };
+  void forgetOldVaults();
 
   const listeners = {
     onChange: (change: VaultChange) => {
@@ -98,7 +104,10 @@ export function registerIpc(
       markAsListening(window);
       return settings.current;
     },
-    'settings:set-language': (_window, language) => settings.setLanguage(language),
+    'settings:set-language': (_window, language) => {
+      installMenu(messagesFor(language));
+      return settings.setLanguage(language);
+    },
     'settings:set-editor-mode': (_window, mode) => settings.setEditorMode(mode),
     'settings:set-links-panel': (_window, isOpen) => settings.setLinksPanel(isOpen),
     'vault:pick': async (window) => {
@@ -128,13 +137,19 @@ export function registerIpc(
     },
     'vault:forget-recent': async (_window, path) => {
       const updated = await settings.forgetVault(path);
-      await pruneIndexes();
+      await forgetOldVaults();
       return updated;
     },
     'vault:close': async () => {
       await session.close();
       return null;
     },
+    'layout:load': () => session.run((root) => layouts.load(root)),
+    'layout:save': (_window, layout) =>
+      session.run(async (root) => {
+        await layouts.save(root, layout);
+        return null;
+      }),
     'note:read': (_window, path) => session.run((root) => readNote(root, path)),
     'note:save': (_window, path, text, expected) =>
       session.run(async (root) => {

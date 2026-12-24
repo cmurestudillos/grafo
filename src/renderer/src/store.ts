@@ -1,6 +1,32 @@
 import { create } from 'zustand';
 import type { ErrorCode } from '../../shared/errors';
 import type { IpcArgs, IpcChannel, IpcResult } from '../../shared/ipc';
+import {
+  activateTab,
+  activeTab,
+  addTab,
+  closeTab,
+  cycleGroup,
+  cycleTab,
+  emptyLayout,
+  entryOf,
+  focusGroup,
+  groupsOf,
+  mapEntries,
+  moveTab,
+  openPath,
+  openPaths,
+  pruneNotes,
+  relocateNotes,
+  resizeSplit,
+  setMode,
+  splitGroup,
+  tabShowing,
+  travel,
+  visiblePaths,
+  type Layout,
+  type Side,
+} from '../../shared/layout';
 import { newNotePath, type LinkTarget } from '../../shared/links';
 import type { LinkText } from '../../shared/parser/linkText';
 import { isInside, NOTE_EXTENSION, noteNameOf, parentOf, relocatePath } from '../../shared/paths';
@@ -37,6 +63,7 @@ const MAX_ATTACHMENT_BYTES = 100 * 1024 * 1024;
 export type PaletteMode = 'notes' | 'commands' | 'move' | 'attachments';
 
 const MAX_RECENT_NOTES = 20;
+const LAYOUT_SAVE_DELAY_MS = 500;
 
 export interface AppState {
   /** `null` hasta que main responde con las preferencias. */
@@ -47,13 +74,14 @@ export interface AppState {
   busy: boolean;
   error: ErrorCode | null;
   notice: Notice | null;
-  /** Nota abierta en el editor. */
+  layout: Layout;
+  /** Notas cargadas, por su ruta: las visibles y las que no se han podido guardar. */
+  notes: ReadonlyMap<string, NoteState>;
+  /** Nota visible en el panel activo. */
   note: NoteState | null;
-  /** Identifica cada apertura: renombrar cambia la ruta, pero no debe reiniciar el editor. */
-  noteId: number;
-  /** Parte de la nota abierta a la que hay que ir. Cada petición es un objeto distinto. */
-  jump: Jump | null;
-  /** El editor debe tomar el foco en cuanto muestre la nota. */
+  /** Parte de la nota a la que hay que ir en cuanto se vea esa entrada del historial. */
+  jump: { entry: string; to: Jump } | null;
+  /** El editor del panel activo debe tomar el foco en cuanto muestre la nota. */
   focusRequested: boolean;
   expanded: ReadonlySet<string>;
   /** Elemento cuyo nombre se está editando. `isNew` si se acaba de crear. */
@@ -75,34 +103,54 @@ export interface AppState {
   forgetRecent: (path: string) => Promise<void>;
   closeVault: () => Promise<void>;
   rebuildIndex: () => Promise<void>;
-  openNote: (path: string) => Promise<void>;
-  editNote: (snapshot: () => string) => void;
+  /** Abre la nota en la pestaña visible o en una nueva. Devuelve si se ha podido. */
+  openNote: (path: string, inNewTab?: boolean) => Promise<boolean>;
+  editNote: (path: string, snapshot: () => string) => void;
+  /** Texto actual de una nota abierta, con lo que falte por guardar. */
+  textOf: (path: string) => string;
+  newTab: () => Promise<void>;
+  showTab: (id: string) => Promise<void>;
+  /** Cierra la pestaña, o la visible. Si su nota no se puede guardar, sigue abierta. */
+  closeTab: (id?: string) => Promise<void>;
+  cycleTab: (steps: number) => Promise<void>;
+  moveTab: (id: string, group: string, index?: number) => Promise<void>;
+  /** Lleva la pestaña a un panel nuevo, al lado de `group`. */
+  splitWith: (id: string, group: string, side: Side) => Promise<void>;
+  /** Abre otra vista de la nota visible en un panel nuevo. */
+  split: (side: Side) => Promise<void>;
+  focusPane: (id: string) => void;
+  nextPane: () => void;
+  resizePane: (split: string, index: number, delta: number) => void;
+  /** Atrás con un número negativo, adelante con uno positivo. */
+  travel: (steps: number) => Promise<void>;
+  rememberLine: (entry: string, line: number) => void;
   /** Crea una nota con esa ruta desde la raíz, sin `.md`, y la abre. Si ya existe, solo la abre. */
   createNote: (name: string) => Promise<void>;
   /** Pone el cursor en la nota abierta. */
   focusNote: () => void;
   noteFocused: () => void;
+  jumped: () => void;
   openPalette: (mode: PaletteMode, target?: string) => void;
   closePalette: () => void;
   showFiles: () => void;
   showSearch: () => void;
   setSearchText: (text: string) => void;
-  openNoteAt: (path: string, line: number) => Promise<void>;
+  openNoteAt: (path: string, line: number, inNewTab?: boolean) => Promise<void>;
   setLinksPanel: (isOpen: boolean) => Promise<void>;
   /** Enlaza una mención a `path`. Devuelve si se ha podido. */
   linkMention: (path: string, mention: MentionRef) => Promise<boolean>;
   undoMove: (id: string) => Promise<void>;
   /** Abre el destino de un enlace escrito en la nota `source`. Si está roto, crea la nota. */
-  followLink: (source: string, link: LinkTarget & Subpath) => Promise<void>;
+  followLink: (source: string, link: LinkTarget & Subpath, inNewTab?: boolean) => Promise<void>;
   openWeb: (url: string) => Promise<void>;
   /** Descarga una imagen de internet. `null` si no se ha podido. */
   loadWebImage: (url: string) => Promise<string | null>;
   /** Guarda una imagen pegada o arrastrada y devuelve su ruta, o `null` si no se ha podido. */
   saveImage: (file: File) => Promise<string | null>;
   setAttachmentFolder: (folder: string) => Promise<void>;
-  retrySave: () => Promise<void>;
-  discardChanges: () => Promise<void>;
-  resolveConflict: (choice: ConflictChoice) => Promise<void>;
+  retrySave: (path: string) => Promise<void>;
+  discardChanges: (path: string) => Promise<void>;
+  resolveConflict: (path: string, choice: ConflictChoice) => Promise<void>;
   toggleFolder: (path: string) => void;
   createEntry: (kind: EntryKind, folder: string) => Promise<void>;
   startRenaming: (path: string) => void;
@@ -117,9 +165,15 @@ export interface AppState {
 }
 
 export const useAppStore = create<AppState>()((set, get) => {
-  let session: NoteSession | null = null;
-  /** Distingue la última nota pedida cuando se abren varias seguidas. */
-  let openRequest = 0;
+  /** Una por nota, aunque se vea en varios paneles: así hay un único guardado. */
+  const sessions = new Set<NoteSession>();
+  const sessionOf = (path: string): NoteSession | undefined =>
+    [...sessions].find(({ state }) => state.path === path);
+  /** Cambios de la disposición, de uno en uno: cada uno puede tener que leer y guardar notas. */
+  let queue: Promise<unknown> = Promise.resolve();
+  /** Mientras se cambian rutas, las de las notas y las de las pestañas no coinciden. */
+  let isRelocating = false;
+  let layoutTimer: ReturnType<typeof setTimeout> | undefined;
 
   async function call<C extends IpcChannel>(
     channel: C,
@@ -131,10 +185,167 @@ export const useAppStore = create<AppState>()((set, get) => {
     return undefined;
   }
 
+  function enqueue<T>(operation: () => Promise<T>): Promise<T> {
+    const result = queue.then(operation);
+    queue = result.catch(() => undefined);
+    return result;
+  }
+
+  /** Muestra la disposición y el estado de las notas, y la guarda si ha cambiado. */
+  function publish(layout = get().layout): void {
+    const state = get();
+    if (layout !== state.layout && state.vault) {
+      clearTimeout(layoutTimer);
+      layoutTimer = setTimeout(() => void saveLayout(), LAYOUT_SAVE_DELAY_MS);
+    }
+    if (isRelocating) {
+      set({ layout });
+      return;
+    }
+    const notes = new Map([...sessions].map((session) => [session.state.path, session.state]));
+    const note = notes.get(entryOf(activeTab(layout))?.path ?? '') ?? null;
+    const { recentNotes } = state;
+    set({ layout, notes, note });
+    if (note !== null && note.path !== recentNotes[0]) {
+      const others = recentNotes.filter((path) => path !== note.path);
+      set({ recentNotes: [note.path, ...others].slice(0, MAX_RECENT_NOTES) });
+    }
+  }
+
+  async function saveLayout(): Promise<void> {
+    clearTimeout(layoutTimer);
+    layoutTimer = undefined;
+    // Si falla, solo se pierde la disposición: no merece interrumpir.
+    if (get().vault) await window.grafo.invoke('layout:save', get().layout);
+  }
+
+  async function load(path: string): Promise<boolean> {
+    const content = await call('note:read', path);
+    if (!content) return false;
+    const session: NoteSession = new NoteSession(
+      path,
+      content,
+      {
+        read: (target) => window.grafo.invoke('note:read', target),
+        save: (target, text, expected) => window.grafo.invoke('note:save', target, text, expected),
+        saveCopy: (target, text) => window.grafo.invoke('note:save-copy', target, text),
+      },
+      {
+        onChange: ({ status }) => {
+          if (!sessions.has(session)) return;
+          publish();
+          if (status === 'saved') release();
+        },
+        onError: (error) => {
+          set({ error });
+        },
+        onGone: () => {
+          const gone = session.state.path;
+          if (!sessions.delete(session)) return;
+          void change((layout) => pruneNotes(layout, (kept) => kept !== gone));
+        },
+        onCopySaved: (copy) => {
+          set({ notice: { kind: 'copy-saved', name: noteNameOf(copy) } });
+        },
+      },
+    );
+    sessions.add(session);
+    return true;
+  }
+
+  /** Cierra las notas que ya no se ven y no tienen nada pendiente. Las demás se guardan antes. */
+  function release(): void {
+    if (isRelocating) return;
+    const visible = new Set(visiblePaths(get().layout));
+    let hasClosed = false;
+    for (const session of sessions) {
+      if (visible.has(session.state.path)) continue;
+      if (session.hasUnsavedChanges) {
+        // Al terminar de guardarse vuelve aquí. Si falla, la pestaña lo indica.
+        if (session.state.status === 'dirty' && !session.state.conflict) void session.flush();
+        continue;
+      }
+      session.close();
+      sessions.delete(session);
+      hasClosed = true;
+    }
+    if (hasClosed) publish();
+  }
+
+  /**
+   * Cambia la disposición. Antes carga las notas que van a verse y guarda las que dejan de estar
+   * abiertas: si alguna no se puede guardar, la muestra y no cambia nada. Sin `required`, las que
+   * no se puedan leer se cierran.
+   */
+  function change(update: (layout: Layout) => Layout, required?: string): Promise<boolean> {
+    return enqueue(async () => {
+      const unreadable = new Set<string>();
+      for (;;) {
+        // Se calcula otra vez tras cada espera: mientras tanto ha podido cambiar algo.
+        const { layout } = get();
+        const next = pruneNotes(update(layout), (path) => !unreadable.has(path));
+        if (next === layout) return true;
+        const missing = visiblePaths(next).find((path) => !sessionOf(path));
+        if (missing !== undefined) {
+          if (await load(missing)) continue;
+          if (missing === required) return false;
+          unreadable.add(missing);
+          continue;
+        }
+        const kept = openPaths(next);
+        const leaving = [...sessions].find(
+          ({ hasUnsavedChanges, state }) => hasUnsavedChanges && !kept.has(state.path),
+        );
+        if (leaving) {
+          if (await leaving.flush()) continue;
+          const tab = tabShowing(get().layout, leaving.state.path);
+          if (tab) publish(activateTab(get().layout, tab.id));
+          return false;
+        }
+        publish(next);
+        release();
+        return true;
+      }
+    });
+  }
+
+  /** Cierra las pestañas de lo que se ha borrado. Las notas cargadas deciden por su cuenta. */
+  async function pruneMissing(): Promise<void> {
+    const { vault } = get();
+    if (!vault) return;
+    const existing = new Set(vault.notes.map(({ path }) => path));
+    await change((layout) =>
+      pruneNotes(
+        layout,
+        (path) =>
+          existing.has(path) ||
+          sessionOf(path) !== undefined ||
+          vault.unreadableFolders.some((folder) => isInside(path, folder)),
+      ),
+    );
+  }
+
+  /** Devuelve `false` si queda algo sin guardar. */
+  async function flushAll(): Promise<boolean> {
+    const saved = await Promise.all([...sessions].map((session) => session.flush()));
+    return saved.every(Boolean);
+  }
+
+  async function restoreLayout(vault: OpenedVault): Promise<void> {
+    const reply = await window.grafo.invoke('layout:load');
+    const saved = (reply.ok ? reply.value : null) ?? emptyLayout();
+    const existing = new Set(vault.notes.map(({ path }) => path));
+    const layout = pruneNotes(saved, (path) => existing.has(path));
+    await change(() => layout);
+  }
+
   async function open(request: () => Promise<OpenedVault | null | undefined>): Promise<void> {
     set({ busy: true, error: null });
     const vault = await request();
-    if (vault) set({ vault });
+    if (vault) {
+      await restoreLayout(vault);
+      set({ vault });
+    }
     // Abrir una bóveda cambia la lista de recientes.
     const settings = await call('settings:get');
     set({ busy: false, ...(settings && { settings }) });
@@ -152,42 +363,62 @@ export const useAppStore = create<AppState>()((set, get) => {
   }
 
   /**
-   * Cambia la ruta de un elemento y la de todo lo que cuelga de él, incluida la nota abierta.
-   * También puede cambiar sus enlaces, así que después se compara con el disco.
+   * Cambia la ruta de un elemento y la de todo lo que cuelga de él, incluidas las notas abiertas.
+   * También puede cambiar sus enlaces, así que después se comparan con el disco.
    */
   async function relocate(
     from: string,
     request: () => Promise<EntryMove | undefined>,
   ): Promise<EntryMove | null> {
-    const done: { move: EntryMove | null } = { move: null };
-    const run = async (): Promise<string | null> => {
-      const change = await request();
-      if (!change) return null;
-      done.move = change;
-      applyListing(change.listing);
+    const move = await enqueue(async () => {
+      const done: { move: EntryMove | null } = { move: null };
+      const affected = [...sessions].filter(({ state }) => isInside(state.path, from));
+      const others = [...sessions].filter((session) => !affected.includes(session));
+      await Promise.all(others.map((session) => session.flush()));
+
+      /** Retiene los guardados de todas las afectadas mientras cambia la ruta. */
+      const run = async (index: number): Promise<string | null> => {
+        const session = affected[index];
+        if (!session) {
+          done.move = (await request()) ?? null;
+          return done.move?.path ?? null;
+        }
+        const result: { to: string | null } = { to: null };
+        await session.relocate(async () => {
+          result.to = await run(index + 1);
+          return result.to === null ? null : relocatePath(session.state.path, from, result.to);
+        });
+        return result.to;
+      };
+
+      isRelocating = true;
+      try {
+        await run(0);
+      } finally {
+        isRelocating = false;
+        const to = done.move?.path;
+        publish(to === undefined ? undefined : relocateNotes(get().layout, from, to));
+      }
+      if (done.move === null) return null;
+      const { path, listing } = done.move;
+      applyListing(listing);
       set((state) => ({
         // El cambio anterior ya no se puede deshacer.
         notice: null,
-        expanded: new Set([...state.expanded].map((path) => relocatePath(path, from, change.path))),
+        expanded: new Set([...state.expanded].map((folder) => relocatePath(folder, from, path))),
+        recentNotes: [
+          ...new Set(state.recentNotes.map((recent) => relocatePath(recent, from, path))),
+        ],
       }));
-      set((state) => ({
-        recentNotes: state.recentNotes.map((path) => relocatePath(path, from, change.path)),
-      }));
-      return change.path;
-    };
+      return done.move;
+    });
+    if (move !== null) await Promise.all([...sessions].map((session) => session.checkDisk()));
+    return move;
+  }
 
-    const current = session;
-    if (current && isInside(current.state.path, from)) {
-      await current.relocate(async () => {
-        const to = await run();
-        return to === null ? null : relocatePath(current.state.path, from, to);
-      });
-    } else {
-      await current?.flush();
-      await run();
-    }
-    if (done.move !== null) await current?.checkDisk();
-    return done.move;
+  function jumpTo(path: string, to: Jump): void {
+    const entry = entryOf(activeTab(get().layout));
+    if (entry?.path === path) set({ jump: { entry: entry.id, to } });
   }
 
   function reportMove(name: string, move: EntryMove): void {
@@ -204,8 +435,9 @@ export const useAppStore = create<AppState>()((set, get) => {
     busy: false,
     error: null,
     notice: null,
+    layout: emptyLayout(),
+    notes: new Map(),
     note: null,
-    noteId: 0,
     jump: null,
     focusRequested: false,
     expanded: new Set(),
@@ -224,6 +456,8 @@ export const useAppStore = create<AppState>()((set, get) => {
       if (settings) set({ settings });
     },
     setEditorMode: async (mode) => {
+      publish(setMode(get().layout, mode));
+      // Las pestañas nuevas empiezan con el último modo elegido.
       const settings = await call('settings:set-editor-mode', mode);
       if (settings) set({ settings });
     },
@@ -235,13 +469,20 @@ export const useAppStore = create<AppState>()((set, get) => {
       if (settings) set({ settings });
     },
     closeVault: async () => {
-      if (session && !(await session.flush())) return;
-      session?.close();
-      session = null;
-      openRequest++;
-      await call('vault:close');
+      const isClosed = await enqueue(async () => {
+        if (!(await flushAll())) return false;
+        await saveLayout();
+        for (const session of sessions) session.close();
+        sessions.clear();
+        await call('vault:close');
+        return true;
+      });
+      if (!isClosed) return;
       set({
         vault: null,
+        layout: emptyLayout(),
+        notes: new Map(),
+        jump: null,
         indexStatus: null,
         error: null,
         notice: null,
@@ -257,56 +498,67 @@ export const useAppStore = create<AppState>()((set, get) => {
     rebuildIndex: async () => {
       await call('index:rebuild');
     },
-    openNote: async (path) => {
-      if (session?.state.path === path) return;
-      const request = ++openRequest;
-      const content = await call('note:read', path);
-      if (!content || request !== openRequest) return;
-      // Si no se puede guardar, la nota anterior sigue abierta con su aviso.
-      if (session && !(await session.flush())) return;
-      if (request !== openRequest) return;
-      session?.close();
-      const opened: NoteSession = new NoteSession(
+    openNote: async (path, inNewTab = false) => {
+      const mode = get().settings?.editorMode ?? 'live';
+      return change(
+        (layout) => (inNewTab ? addTab(layout, mode, path) : openPath(layout, path, mode)),
         path,
-        content,
-        {
-          read: (target) => window.grafo.invoke('note:read', target),
-          save: (target, text, expected) =>
-            window.grafo.invoke('note:save', target, text, expected),
-          saveCopy: (target, text) => window.grafo.invoke('note:save-copy', target, text),
-        },
-        {
-          onChange: (note) => {
-            if (session === opened) set({ note });
-          },
-          onError: (error) => {
-            set({ error });
-          },
-          onGone: () => {
-            if (session !== opened) return;
-            session = null;
-            set({ note: null });
-          },
-          onCopySaved: (copy) => {
-            set({ notice: { kind: 'copy-saved', name: noteNameOf(copy) } });
-          },
-        },
       );
-      session = opened;
-      set(({ recentNotes }) => ({
-        note: opened.state,
-        noteId: request,
-        jump: null,
-        recentNotes: [path, ...recentNotes.filter((recent) => recent !== path)].slice(
-          0,
-          MAX_RECENT_NOTES,
-        ),
-      }));
     },
-    editNote: (snapshot) => {
-      session?.edit(snapshot);
+    editNote: (path, snapshot) => {
+      sessionOf(path)?.edit(snapshot);
     },
-    followLink: async (source, { kind, target, heading, block }) => {
+    textOf: (path) => sessionOf(path)?.currentText ?? '',
+    newTab: async () => {
+      await change((layout) => addTab(layout, get().settings?.editorMode ?? 'live'));
+    },
+    showTab: async (id) => {
+      const tabs = groupsOf(get().layout.root).flatMap((group) => group.tabs);
+      const path = entryOf(tabs.find((tab) => tab.id === id) ?? null)?.path;
+      await change((layout) => activateTab(layout, id), path);
+    },
+    closeTab: async (id) => {
+      const target = id ?? activeTab(get().layout)?.id;
+      if (target !== undefined) await change((layout) => closeTab(layout, target));
+    },
+    cycleTab: async (steps) => {
+      const next = cycleTab(get().layout, steps);
+      const id = activeTab(next)?.id;
+      if (id !== undefined) await get().showTab(id);
+    },
+    moveTab: async (id, group, index) => {
+      await change((layout) => moveTab(layout, id, group, index));
+    },
+    splitWith: async (id, group, side) => {
+      await change((layout) => splitGroup(layout, group, side, id, false));
+    },
+    split: async (side) => {
+      const { layout: current } = get();
+      const id = activeTab(current)?.id;
+      if (id === undefined) return;
+      await change((layout) => splitGroup(layout, current.focused, side, id, true));
+    },
+    focusPane: (id) => {
+      const layout = focusGroup(get().layout, id);
+      if (layout !== get().layout) publish(layout);
+    },
+    nextPane: () => {
+      publish(cycleGroup(get().layout));
+    },
+    resizePane: (split, index, delta) => {
+      publish(resizeSplit(get().layout, split, index, delta));
+    },
+    travel: async (steps) => {
+      const path = entryOf(activeTab(travel(get().layout, steps)))?.path;
+      await change((layout) => travel(layout, steps), path);
+    },
+    rememberLine: (id, line) => {
+      const layout = mapEntries(get().layout, (entry) =>
+        entry.id === id && entry.line !== line ? { ...entry, line } : entry,
+      );
+      if (layout !== get().layout) publish(layout);
+    },
+    followLink: async (source, { kind, target, heading, block }, inNewTab) => {
       const paths = await call('link:resolve', source, [{ kind, target }]);
       if (!paths) return;
       const path = paths[0] ?? null;
@@ -319,11 +571,10 @@ export const useAppStore = create<AppState>()((set, get) => {
         if (!change) return;
         applyListing(change.listing);
         expand(parentOf(change.path));
-        await get().openNote(change.path);
+        await get().openNote(change.path, inNewTab);
       } else if (NOTE_EXTENSION.test(path)) {
-        await get().openNote(path);
-        const isOpen = get().note?.path === path;
-        if (isOpen && (heading !== null || block !== null)) set({ jump: { heading, block } });
+        if (!(await get().openNote(path, inNewTab))) return;
+        if (heading !== null || block !== null) jumpTo(path, { heading, block });
       } else {
         await call('entry:reveal', path);
       }
@@ -343,6 +594,9 @@ export const useAppStore = create<AppState>()((set, get) => {
     noteFocused: () => {
       set({ focusRequested: false });
     },
+    jumped: () => {
+      set({ jump: null });
+    },
     openPalette: (mode, target) => {
       set({ palette: { mode, target: target ?? null } });
     },
@@ -358,9 +612,8 @@ export const useAppStore = create<AppState>()((set, get) => {
     setSearchText: (searchText) => {
       set({ searchText });
     },
-    openNoteAt: async (path, line) => {
-      await get().openNote(path);
-      if (get().note?.path === path) set({ jump: { line } });
+    openNoteAt: async (path, line, inNewTab) => {
+      if (await get().openNote(path, inNewTab)) jumpTo(path, { line });
     },
     setLinksPanel: async (isOpen) => {
       const settings = await call('settings:set-links-panel', isOpen);
@@ -386,14 +639,14 @@ export const useAppStore = create<AppState>()((set, get) => {
       const settings = await call('attachment:set-folder', folder);
       if (settings) set({ settings, notice: { kind: 'attachment-folder', name: folder } });
     },
-    retrySave: async () => {
-      await session?.flush();
+    retrySave: async (path) => {
+      await sessionOf(path)?.flush();
     },
-    discardChanges: async () => {
-      await session?.discard();
+    discardChanges: async (path) => {
+      await sessionOf(path)?.discard();
     },
-    resolveConflict: async (choice) => {
-      await session?.resolve(choice);
+    resolveConflict: async (path, choice) => {
+      await sessionOf(path)?.resolve(choice);
     },
     toggleFolder: (path) => {
       const expanded = new Set(get().expanded);
@@ -438,22 +691,28 @@ export const useAppStore = create<AppState>()((set, get) => {
       set({ notice: { kind: 'move-undone', name: noteNameOf(move.path), move } });
     },
     trashEntry: async (path) => {
-      const affected = session && isInside(session.state.path, path) ? session : null;
-      if (affected && !(await affected.flush())) return;
+      const affected = [...sessions].filter(({ state }) => isInside(state.path, path));
+      const saved = await Promise.all(affected.map((session) => session.flush()));
+      if (!saved.every(Boolean)) return;
       const listing = await call('entry:trash', path);
       if (!listing) return;
       applyListing(listing);
-      // Cierra la nota, o avisa si se ha escrito algo mientras tanto.
-      await affected?.checkDisk();
+      // Cierra las notas, o avisa si se ha escrito algo mientras tanto.
+      await Promise.all(affected.map((session) => session.checkDisk()));
+      await pruneMissing();
     },
     connect: () => {
       const disconnect = [
         window.grafo.on('vault:changed', ({ listing, changedNotes }) => {
           if (listing) applyListing(listing);
-          const path = session?.state.path;
-          if (path === undefined) return;
-          const isMissing = listing !== null && !listing.notes.some((note) => note.path === path);
-          if (isMissing || changedNotes.includes(path)) void session?.checkDisk();
+          const existing = listing && new Set(listing.notes.map(({ path }) => path));
+          for (const session of sessions) {
+            const { path } = session.state;
+            if (existing?.has(path) === false || changedNotes.includes(path)) {
+              void session.checkDisk();
+            }
+          }
+          if (listing) void pruneMissing();
         }),
         window.grafo.on('index:status', (indexStatus) => {
           set({ indexStatus });
@@ -463,16 +722,17 @@ export const useAppStore = create<AppState>()((set, get) => {
         }),
         window.grafo.on('window:close-request', () => {
           void (async () => {
-            const saved = session === null || (await session.flush());
+            const saved = await flushAll();
+            await saveLayout();
             await call('window:close-reply', saved);
           })();
         }),
       ];
       // Recargar la ventana descartaría lo pendiente: se cancela y se guarda.
       const beforeUnload = (event: BeforeUnloadEvent): void => {
-        if (!session?.hasUnsavedChanges) return;
+        if (![...sessions].some(({ hasUnsavedChanges }) => hasUnsavedChanges)) return;
         event.preventDefault();
-        void session.flush();
+        void flushAll();
       };
       window.addEventListener('beforeunload', beforeUnload);
       return () => {

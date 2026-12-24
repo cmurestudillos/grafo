@@ -4,7 +4,7 @@ import { foldForFuzzy, fuzzyMatch } from '../../shared/fuzzy';
 import type { Messages } from '../../shared/i18n';
 import { isInside, noteNameOf, NOTE_EXTENSION, parentOf } from '../../shared/paths';
 import type { NoteAlias } from '../../shared/types';
-import { availableCommands, labelOf, runCommand, shortcutOf } from './commands';
+import { availableCommands, labelOf, runCommand, shortcutOf, wantsNewTab } from './commands';
 import { useAppStore, type PaletteMode } from './store';
 
 const MAX_SHOWN = 50;
@@ -16,7 +16,8 @@ interface Option {
   title: string;
   detail: string;
   shortcut?: string | null;
-  run: () => void;
+  /** Con ⌘/Ctrl, las notas se abren en una pestaña nueva. */
+  run: (inNewTab: boolean) => void;
 }
 
 interface Candidate extends Option {
@@ -57,7 +58,11 @@ export function Palette({ mode, target, messages }: Props) {
     const previous = document.activeElement;
     input.current?.focus();
     return () => {
-      if (previous instanceof HTMLElement) previous.focus();
+      if (!(previous instanceof HTMLElement)) return;
+      // Salvo que la acción haya pasado a otro panel: el foco lo traería de vuelta.
+      const pane = previous.closest<HTMLElement>('.pane')?.dataset['group'];
+      const { focused } = useAppStore.getState().layout;
+      if (pane === undefined || pane === focused) previous.focus();
     };
   }, []);
 
@@ -83,10 +88,10 @@ export function Palette({ mode, target, messages }: Props) {
     list.current?.children[active]?.scrollIntoView({ block: 'nearest' });
   }, [active, options]);
 
-  const choose = (shownOption: Shown | undefined): void => {
+  const choose = (shownOption: Shown | undefined, inNewTab: boolean): void => {
     if (!shownOption) return;
     closePalette();
-    shownOption.option.run();
+    shownOption.option.run(inNewTab);
   };
 
   const onKeyDown = (event: KeyboardEvent): void => {
@@ -94,7 +99,11 @@ export function Palette({ mode, target, messages }: Props) {
     const last = options.length - 1;
     if (event.key === 'ArrowDown') setSelected(active >= last ? 0 : active + 1);
     else if (event.key === 'ArrowUp') setSelected(active <= 0 ? Math.max(0, last) : active - 1);
-    else if (event.key === 'Enter') choose(options[active]);
+    else if (event.key === 'Enter')
+      choose(
+        options[active],
+        wantsNewTab({ metaKey: event.metaKey, ctrlKey: event.ctrlKey, button: 0 }),
+      );
     else if (event.key === 'Escape') closePalette();
     // El foco no sale del campo: lo de detrás no se puede usar.
     else if (event.key !== 'Tab') return;
@@ -144,8 +153,8 @@ export function Palette({ mode, target, messages }: Props) {
                 // El clic no debe quitar el foco al campo antes de elegir.
                 event.preventDefault();
               }}
-              onClick={() => {
-                choose(item);
+              onClick={(event) => {
+                choose(item, wantsNewTab(event));
               }}
             >
               <span>{highlighted(item.option.title, item.positions)}</span>
@@ -198,7 +207,8 @@ function useCandidates(mode: PaletteMode, target: string | null, messages: Messa
             }),
           );
       case 'notes': {
-        const open = (path: string) => () => void state.openNote(path).then(state.focusNote);
+        const open = (path: string) => (inNewTab: boolean) =>
+          void state.openNote(path, inNewTab).then(state.focusNote);
         const notes = vault?.notes ?? [];
         const existing = new Set(notes.map(({ path }) => path));
         // La abierta va al final de las recientes: lo normal es querer ir a otra.

@@ -44,6 +44,30 @@ export function CloseIcon() {
   );
 }
 
+export function PlusIcon() {
+  return (
+    <Icon>
+      <path d="M12 6v12M6 12h12" />
+    </Icon>
+  );
+}
+
+export function BackIcon() {
+  return (
+    <Icon>
+      <path d="M19 12H5.5M11 6l-6 6 6 6" />
+    </Icon>
+  );
+}
+
+export function ForwardIcon() {
+  return (
+    <Icon>
+      <path d="M5 12h13.5M13 6l6 6-6 6" />
+    </Icon>
+  );
+}
+
 export function NewNoteIcon() {
   return (
     <Icon>

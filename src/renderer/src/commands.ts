@@ -1,5 +1,6 @@
 /** Todas las acciones de la aplicación. Los botones, los menús y los atajos pasan por aquí. */
 import type { Messages } from '../../shared/i18n';
+import { activeTab, canTravel, groupsOf } from '../../shared/layout';
 import { parentOf } from '../../shared/paths';
 import type { EntryKind } from '../../shared/types';
 import { useAppStore, type AppState } from './store';
@@ -27,7 +28,7 @@ export type CommandId = OwnLabel | SharedLabel;
 
 interface Command {
   /** `Mod` es ⌘ en macOS y Ctrl en los demás. */
-  shortcut?: string;
+  shortcut?: string | { mac: string; other: string };
   /** Solo tiene sentido sobre una fila del árbol: no aparece en la paleta. */
   needsTarget?: boolean;
   isAvailable: (state: AppState) => boolean;
@@ -36,6 +37,7 @@ interface Command {
 
 const inVault = ({ vault }: AppState): boolean => vault !== null;
 const withNote = ({ note }: AppState): boolean => note !== null;
+const withTab = ({ layout }: AppState): boolean => activeTab(layout) !== null;
 const inWelcome = ({ vault, busy }: AppState): boolean => vault === null && !busy;
 
 const folderOf = (target: Target | null): string => {
@@ -116,7 +118,48 @@ const COMMANDS: Record<CommandId, Command> = {
   'save-note': {
     shortcut: 'Mod+S',
     isAvailable: withNote,
-    run: (state) => state.retrySave(),
+    run: (state) => (state.note ? state.retrySave(state.note.path) : undefined),
+  },
+  'go-back': {
+    shortcut: { mac: 'Mod+Alt+ArrowLeft', other: 'Alt+ArrowLeft' },
+    isAvailable: ({ layout }) => canTravel(activeTab(layout), -1),
+    run: (state) => state.travel(-1).then(state.focusNote),
+  },
+  'go-forward': {
+    shortcut: { mac: 'Mod+Alt+ArrowRight', other: 'Alt+ArrowRight' },
+    isAvailable: ({ layout }) => canTravel(activeTab(layout), 1),
+    run: (state) => state.travel(1).then(state.focusNote),
+  },
+  'new-tab': { shortcut: 'Mod+T', isAvailable: inVault, run: (state) => state.newTab() },
+  'close-tab': {
+    shortcut: 'Mod+W',
+    isAvailable: withTab,
+    run: (state) => state.closeTab().then(state.focusNote),
+  },
+  'next-tab': {
+    shortcut: { mac: 'Ctrl+Tab', other: 'Mod+Tab' },
+    isAvailable: withTab,
+    run: (state) => state.cycleTab(1).then(state.focusNote),
+  },
+  'previous-tab': {
+    shortcut: { mac: 'Ctrl+Shift+Tab', other: 'Mod+Shift+Tab' },
+    isAvailable: withTab,
+    run: (state) => state.cycleTab(-1).then(state.focusNote),
+  },
+  'split-right': {
+    isAvailable: withNote,
+    run: (state) => state.split('right').then(state.focusNote),
+  },
+  'split-down': {
+    isAvailable: withNote,
+    run: (state) => state.split('bottom').then(state.focusNote),
+  },
+  'next-pane': {
+    isAvailable: ({ layout }) => groupsOf(layout.root).length > 1,
+    run: (state) => {
+      state.nextPane();
+      state.focusNote();
+    },
   },
   'mode-source': { isAvailable: withNote, run: (state) => state.setEditorMode('source') },
   'mode-live': { isAvailable: withNote, run: (state) => state.setEditorMode('live') },
@@ -202,23 +245,48 @@ export function runCommand(id: CommandId, target: Target | null = null): void {
 
 const isMac = (): boolean => navigator.userAgent.includes('Mac');
 
-export function shortcutOf(id: CommandId, messages: Messages): string | null {
+/** Clic que pide una pestaña nueva: el del botón central o con ⌘, que es Ctrl fuera de macOS. */
+export function wantsNewTab(event: Pick<MouseEvent, 'button' | 'metaKey' | 'ctrlKey'>): boolean {
+  return event.button === 1 || (isMac() ? event.metaKey : event.ctrlKey);
+}
+
+function shortcutFor(id: CommandId, onMac: boolean): string | null {
   const { shortcut } = COMMANDS[id];
-  if (shortcut === undefined) return null;
-  return isMac()
-    ? shortcut.replace('Mod+Shift+', '⇧⌘').replace('Mod+', '⌘')
-    : shortcut.replace('Mod', 'Ctrl').replace('Shift', messages.shiftKey);
+  if (typeof shortcut !== 'object') return shortcut ?? null;
+  return onMac ? shortcut.mac : shortcut.other;
+}
+
+const MAC_KEYS: Record<string, string> = { Mod: '⌘', Ctrl: '⌃', Alt: '⌥', Shift: '⇧' };
+const KEY_NAMES: Record<string, string> = { ArrowLeft: '←', ArrowRight: '→', Tab: '⇥' };
+
+export function shortcutOf(id: CommandId, messages: Messages): string | null {
+  const keys = shortcutFor(id, isMac())?.split('+');
+  const key = keys?.pop();
+  if (keys === undefined || key === undefined) return null;
+  if (isMac()) {
+    // El orden de los menús de macOS.
+    const modifiers = ['Ctrl', 'Alt', 'Shift', 'Mod'].filter((name) => keys.includes(name));
+    return modifiers.map((name) => MAC_KEYS[name]).join('') + (KEY_NAMES[key] ?? key);
+  }
+  const names = keys.map((name) => ({ Mod: 'Ctrl', Shift: messages.shiftKey })[name] ?? name);
+  return [...names, key === 'Tab' ? key : (KEY_NAMES[key] ?? key)].join('+');
 }
 
 export type KeyPress = Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey'>;
 
 export function commandFor(event: KeyPress, onMac: boolean): CommandId | null {
   const { key, ctrlKey, metaKey, shiftKey, altKey } = event;
-  const [isMod, isOther] = onMac ? [metaKey, ctrlKey] : [ctrlKey, metaKey];
-  if (!isMod || isOther || altKey) return null;
-  const pressed = `Mod+${shiftKey ? 'Shift+' : ''}${key.toUpperCase()}`;
+  // La tecla Windows se reserva para el sistema.
+  if (!onMac && metaKey) return null;
+  const pressed = [
+    ...((onMac ? metaKey : ctrlKey) ? ['Mod'] : []),
+    ...(onMac && ctrlKey ? ['Ctrl'] : []),
+    ...(altKey ? ['Alt'] : []),
+    ...(shiftKey ? ['Shift'] : []),
+    key.length === 1 ? key.toUpperCase() : key,
+  ].join('+');
   const ids = Object.keys(COMMANDS) as CommandId[];
-  return ids.find((id) => COMMANDS[id].shortcut === pressed) ?? null;
+  return ids.find((id) => shortcutFor(id, onMac) === pressed) ?? null;
 }
 
 /** Devuelve la función que deja de escuchar. */
