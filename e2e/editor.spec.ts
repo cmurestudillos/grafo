@@ -179,7 +179,7 @@ test('mueve la nota abierta arrastrándola a una carpeta', async () => {
   await expect.poll(() => readdir(join(vault, 'ideas'))).toEqual(['Inicio.md']);
   await append(' dos');
   await expect.poll(() => disk('ideas/Inicio.md')).toBe('uno dos');
-  expect(await readdir(vault)).toEqual(['Otra.md', 'ideas']);
+  expect((await readdir(vault)).sort()).toEqual(['Otra.md', 'ideas']);
 });
 
 test('pide confirmación antes de mover a la papelera', async () => {
