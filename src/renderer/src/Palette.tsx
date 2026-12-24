@@ -12,7 +12,14 @@ import {
   NOTE_EXTENSION,
   parentOf,
 } from '../../shared/paths';
-import { availableCommands, labelOf, runCommand, shortcutOf, wantsNewTab } from './commands';
+import {
+  availableCommands,
+  labelOf,
+  runCommand,
+  shortcutOf,
+  wantsNewTab,
+  type CommandId,
+} from './commands';
 import { pluginCommands } from './plugins/runtime';
 import { useAppStore, type PaletteMode } from './store';
 
@@ -183,13 +190,17 @@ function useCandidates(mode: PaletteMode, target: string | null, messages: Messa
   const vault = useAppStore((state) => state.vault);
   const aliases = useIndexed('index:aliases', mode === 'notes');
   const attachments = useIndexed('index:attachments', mode === 'card');
+  // Cambian con la lista a la vista: por ejemplo, si una nota termina de abrirse.
+  const available = useAppStore((state) =>
+    mode === 'commands' ? availableCommands(state).join(' ') : '',
+  );
 
   return useMemo(() => {
     const state = useAppStore.getState();
     switch (mode) {
       case 'commands':
         return [
-          ...availableCommands(state).map((id) =>
+          ...(available.split(' ') as CommandId[]).map((id) =>
             candidate({
               id,
               title: labelOf(id, messages),
@@ -288,7 +299,7 @@ function useCandidates(mode: PaletteMode, target: string | null, messages: Messa
         ];
       }
     }
-  }, [aliases, attachments, messages, mode, target, vault]);
+  }, [aliases, attachments, available, messages, mode, target, vault]);
 }
 
 /** Lo que solo sabe el índice. Vacío hasta que responde. */

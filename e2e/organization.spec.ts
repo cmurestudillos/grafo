@@ -197,6 +197,15 @@ test('el esquema va a cada sección y marca la que se ve', async () => {
   await expect(page.getByRole('complementary', { name: 'Enlaces de la nota' })).toBeVisible();
 });
 
+test('la lista de acciones se actualiza si la nota acaba de abrirse después', async () => {
+  await press('p');
+  await page.keyboard.type('Añadir o quitar de los marcadores');
+  await expect(page.getByText('No hay nada con ese nombre.')).toBeVisible();
+  // La lista tapa el árbol: el clic llega como si la nota ya se estuviera abriendo.
+  await row('Ficha').dispatchEvent('click');
+  await expect(page.locator('.palette').getByRole('option')).toHaveCount(1);
+});
+
 test('los marcadores se ordenan, siguen los cambios de nombre y se recuerdan', async () => {
   const itemsOf = (): Locator =>
     page.getByRole('region', { name: 'Marcadores' }).locator('.side-item');

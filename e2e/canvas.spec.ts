@@ -201,7 +201,8 @@ test('crea un canvas con tarjetas, conexiones y grupos', async () => {
 test('las notas del árbol se arrastran al canvas y siguen los cambios de nombre', async () => {
   await row('Mapa').click();
   await expect(card('Uno')).toBeVisible();
-  await row('Dos').dragTo(board(), { targetPosition: { x: 120, y: 420 } });
+  // Con un solo salto del ratón, a veces el navegador no empieza el arrastre.
+  await row('Dos').dragTo(board(), { targetPosition: { x: 120, y: 420 }, steps: 10 });
   await expect(card('Dos')).toContainText('texto dos');
   await button('Añadir una nota o un archivo').click();
   await page.keyboard.type('Uno');
