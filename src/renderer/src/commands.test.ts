@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { en } from '../../shared/i18n/en';
 import { es } from '../../shared/i18n/es';
-import { availableCommands, commandFor, labelOf, type KeyPress } from './commands';
+import type { KeyPress } from '../../shared/shortcuts';
+import { availableCommands, commandFor, labelOf } from './commands';
 import { useAppStore } from './store';
 
 const press = (key: string, keys: Partial<KeyPress> = {}): KeyPress => ({
-  ...{ key, ctrlKey: false, metaKey: false, shiftKey: false, altKey: false },
+  ...{ key, code: '', ctrlKey: false, metaKey: false, shiftKey: false, altKey: false },
   ...keys,
 });
 
@@ -30,10 +31,30 @@ describe('commandFor', () => {
   });
 });
 
+describe('atajos cambiados', () => {
+  const shortcuts = { 'open-switcher': 'Mod+K', search: null, 'toggle-css': 'Mod+J' };
+  const find = (key: string, keys: Partial<KeyPress> = {}) =>
+    commandFor(press(key, { ctrlKey: true, ...keys }), false, shortcuts);
+
+  it('sustituyen o quitan los de siempre', () => {
+    expect(find('k')).toBe('open-switcher');
+    expect(find('o')).toBeNull();
+    expect(find('f', { shiftKey: true })).toBeNull();
+    expect(find('p')).toBe('open-commands');
+  });
+
+  it('el que desactiva los estilos es fijo', () => {
+    expect(find('j')).toBeNull();
+    expect(find('u', { shiftKey: true })).toBe('toggle-css');
+  });
+});
+
 describe('availableCommands', () => {
   it('sin bóveda solo ofrece lo que se puede hacer', () => {
     const ids = availableCommands(useAppStore.getState());
-    expect(ids).toEqual(['open-vault', 'create-vault', 'language-es', 'language-en']);
+    expect(ids).toEqual([
+      ...['open-settings', 'open-vault', 'create-vault', 'language-es', 'language-en'],
+    ]);
   });
 
   it('no hay dos acciones con el mismo nombre', () => {

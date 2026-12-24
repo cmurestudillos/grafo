@@ -1,16 +1,20 @@
 /** Imágenes de la bóveda, adjuntos nuevos e imágenes de internet. */
-import { net, protocol } from 'electron';
+import { protocol, session } from 'electron';
 import { GrafoError } from '../shared/errors';
 import { IMAGE_SCHEME, imagePathOf, imageTypeOf } from '../shared/images';
+import { PLUGIN_SCHEME } from '../shared/plugins';
 import { readAttachment } from './vault/files';
 
 const MAX_WEB_IMAGE_BYTES = 25 * 1024 * 1024;
 const WEB_IMAGE_TIMEOUT_MS = 20_000;
+/** Sin `persist:`, no guarda nada en disco. */
+const WEB_PARTITION = 'grafo-web';
 
 /** Hay que llamarla antes de que la aplicación esté lista. */
-export function registerImageScheme(): void {
+export function registerSchemes(): void {
   protocol.registerSchemesAsPrivileged([
     { scheme: IMAGE_SCHEME, privileges: { standard: true, secure: true } },
+    { scheme: PLUGIN_SCHEME, privileges: { standard: true, secure: true } },
   ]);
 }
 
@@ -42,7 +46,8 @@ export async function loadWebImage(url: string): Promise<string> {
   let type: string;
   const chunks: Uint8Array[] = [];
   try {
-    const response = await net.fetch(url, {
+    // La sesión de la ventana no tiene red: ver `blockNetwork`.
+    const response = await session.fromPartition(WEB_PARTITION).fetch(url, {
       credentials: 'omit',
       signal: AbortSignal.timeout(WEB_IMAGE_TIMEOUT_MS),
     });

@@ -19,6 +19,8 @@ export const ERROR_CODES = [
   'search-too-slow',
   'mention-changed',
   'undo-unavailable',
+  'version-not-found',
+  'plugin-changed',
   'unexpected',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];

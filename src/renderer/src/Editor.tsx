@@ -418,7 +418,7 @@ export function Editor({
           }}
         >
           {view.current && <ReadingHead text={readingText} path={path} view={view.current} />}
-          <MarkdownView text={readingText} path={path} onToggleTask={onToggleTask} />
+          <MarkdownView text={readingText} path={path} onToggleTask={onToggleTask} isProcessed />
         </div>
       )}
     </>

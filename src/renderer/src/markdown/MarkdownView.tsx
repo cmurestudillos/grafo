@@ -20,6 +20,8 @@ import { useAppStore } from '../store';
 import { CodeBlock, DiagramBlock, Formula } from './blocks';
 import { Image, VaultImage } from './images';
 import { useResolvedLink } from './links';
+import { postProcess, usePluginStore } from '../plugins/runtime';
+import { fromHtml, toHtml } from './postProcess';
 import { renderMarkdown, type HastRoot } from './render';
 
 /** Notas incrustadas unas dentro de otras. */
@@ -47,9 +49,11 @@ interface Props {
   text: string;
   path: string;
   onToggleTask?: (line: number) => void;
+  /** Si pasa por los post-procesadores de los plugins. Solo la nota entera en modo lectura. */
+  isProcessed?: boolean;
 }
 
-export function MarkdownView({ text, path, onToggleTask }: Props) {
+export function MarkdownView({ text, path, onToggleTask, isProcessed }: Props) {
   const language = useAppStore((state) => state.settings?.language ?? 'es');
   return (
     <Markdown
@@ -58,6 +62,7 @@ export function MarkdownView({ text, path, onToggleTask }: Props) {
       messages={messagesFor(language)}
       ancestors={[]}
       onToggleTask={onToggleTask ?? null}
+      isProcessed={isProcessed ?? false}
     />
   );
 }
@@ -83,11 +88,14 @@ function Markdown({
   messages,
   ancestors,
   onToggleTask,
-}: RenderContext & { text: string }) {
-  const content = useMemo(() => {
+  isProcessed = false,
+}: RenderContext & { text: string; isProcessed?: boolean }) {
+  const tree = useMemo(() => {
     const { footnotes, footnoteBack } = messages;
-    return toReact(renderMarkdown(text, { footnotes, footnoteBack }));
+    return renderMarkdown(text, { footnotes, footnoteBack });
   }, [text, messages]);
+  const processed = useProcessed(tree, path, isProcessed);
+  const content = useMemo(() => toReact(processed), [processed]);
   const context = useMemo(
     () => ({ path, messages, ancestors, onToggleTask }),
     [path, messages, ancestors, onToggleTask],
@@ -97,6 +105,24 @@ function Markdown({
       <div className="markdown">{content}</div>
     </Context.Provider>
   );
+}
+
+/** El árbol después de los plugins. Mientras contestan, o si fallan, el original. */
+function useProcessed(tree: HastRoot, path: string, isNeeded: boolean): HastRoot {
+  const processors = usePluginStore((state) => state.processors);
+  const [result, setResult] = useState<{ source: HastRoot; tree: HastRoot }>();
+  useEffect(() => {
+    if (!isNeeded || processors === '') return;
+    let isCurrent = true;
+    const html = toHtml(tree);
+    void postProcess(html, path).then((changed) => {
+      if (isCurrent) setResult({ source: tree, tree: changed === html ? tree : fromHtml(changed) });
+    });
+    return () => {
+      isCurrent = false;
+    };
+  }, [tree, path, isNeeded, processors]);
+  return isNeeded && processors !== '' && result?.source === tree ? result.tree : tree;
 }
 
 /** Los atributos vienen de la nota: cualquiera puede faltar. */

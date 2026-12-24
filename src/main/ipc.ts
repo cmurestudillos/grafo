@@ -1,4 +1,4 @@
-import { BrowserWindow, dialog, ipcMain, shell } from 'electron';
+import { BrowserWindow, dialog, ipcMain, nativeTheme, shell } from 'electron';
 import { GrafoError } from '../shared/errors';
 import { messagesFor } from '../shared/i18n';
 import { attachmentName, imageExtensionOf } from '../shared/images';
@@ -12,13 +12,16 @@ import {
   type IpcResult,
 } from '../shared/ipc';
 import { newNotePath } from '../shared/links';
-import { baseNameOf, NOTE_EXTENSION, noteNameOf } from '../shared/paths';
+import { baseNameOf, isInside, NOTE_EXTENSION, noteNameOf } from '../shared/paths';
+import { documentsOf } from '../shared/tree';
 import type { EntryChange, EntryMove, OpenedVault, VaultChange } from '../shared/types';
 import { loadWebImage } from './images';
 import { Indexer } from './indexer/indexer';
 import { GraphSettingsStore, LayoutStore, OrganizationStore } from './layouts';
 import { installMenu } from './menu';
+import type { PluginStore } from './plugins/plugins';
 import { vaultName, type SettingsStore } from './settings';
+import type { SnapshotStore } from './snapshots';
 import { createVaultFolder } from './vault/createVault';
 import {
   createEntry,
@@ -44,7 +47,16 @@ type Handlers = {
   ) => IpcResult<C> | Promise<IpcResult<C>>;
 };
 
+/** Un cambio de ruta propio también llega como archivo borrado, un poco después. */
+const OWN_MOVE_MS = 10_000;
+
+interface Stores {
+  snapshots: SnapshotStore;
+  plugins: PluginStore;
+}
+
 export function registerIpc(
+  { snapshots, plugins }: Stores,
   settings: SettingsStore,
   indexFolder: string,
   backupFolder: string,
@@ -60,9 +72,11 @@ export function registerIpc(
   const organizations = new OrganizationStore(organizationFolder);
   const forgetOldVaults = async (): Promise<void> => {
     const vaults = settings.current.recentVaults.map(({ path }) => path);
-    await Promise.all([indexer.prune(vaults), layouts.prune(vaults), graphs.prune(vaults)]);
+    const stores = [indexer, layouts, graphs, plugins];
+    await Promise.all(stores.map((store) => store.prune(vaults)));
   };
   void forgetOldVaults();
+  void snapshots.pruneAll();
 
   const listeners = {
     onChange: (change: VaultChange) => {
@@ -73,7 +87,40 @@ export function registerIpc(
       broadcast('vault:watch-failed', null);
     },
   };
-  const session = new VaultSession(listeners, indexer);
+  const ownMoves = new Map<string, number>();
+  /** Lo que ha cambiado otra aplicación: el índice aún recuerda el texto anterior. */
+  const keepReplaced = async (
+    root: string,
+    known: Promise<Record<string, string> | null>,
+  ): Promise<void> => {
+    for (const [path, before] of Object.entries((await known) ?? {})) {
+      if (before === '') continue;
+      const current = await readNote(root, path).catch(() => null);
+      if (current?.text.replace(/^\ufeff/, '') === before.replace(/^\ufeff/, '')) continue;
+      const now = Date.now();
+      const isOwn = [...ownMoves].some(
+        ([from, at]) => now - at < OWN_MOVE_MS && isInside(path, from),
+      );
+      if (current === null && isOwn) continue;
+      await snapshots.keep(root, path, before, current === null);
+    }
+  };
+  const session = new VaultSession(listeners, {
+    open: (root) => indexer.open(root),
+    close: () => indexer.close(),
+    sync: (paths, scan) => {
+      const { root } = session;
+      // Se pregunta antes de que el índice lea el texto nuevo.
+      if (root !== null && paths.length > 0) {
+        void keepReplaced(root, indexer.ask('textsOf', paths));
+      }
+      indexer.sync(paths, scan);
+    },
+  });
+
+  /** Guarda, y deja una versión de lo que había. */
+  const save: typeof saveNote = (root, path, text, expected) =>
+    saveNote(root, path, text, expected, (previous) => snapshots.keep(root, path, previous));
 
   const openVault = async (path: string): Promise<OpenedVault> => {
     const listing = await session.open(path);
@@ -97,6 +144,8 @@ export function registerIpc(
   ): Promise<EntryMove> =>
     session.run(async (root) => {
       const { from, result } = await operation(root);
+      ownMoves.set(from, Date.now());
+      await snapshots.relocate(root, from, result.path);
       indexer.sync([], true);
       await settings.relocateAttachments(root, from, result.path);
       return { ...result, listing: await listNotes(root) };
@@ -114,6 +163,10 @@ export function registerIpc(
     },
     'settings:set-editor-mode': (_window, mode) => settings.setEditorMode(mode),
     'settings:set-links-panel': (_window, isOpen) => settings.setLinksPanel(isOpen),
+    'settings:change': (_window, change) => {
+      if (change.theme !== undefined) nativeTheme.themeSource = change.theme;
+      return settings.change(change);
+    },
     'vault:pick': async (window) => {
       const { filePaths } = await dialog.showOpenDialog(window, {
         title: messagesFor(settings.current.language).dialogPick,
@@ -184,7 +237,7 @@ export function registerIpc(
     'note:read': (_window, path) => session.run((root) => readNote(root, path)),
     'note:save': (_window, path, text, expected) =>
       session.run(async (root) => {
-        const result = await saveNote(root, path, text, expected);
+        const result = await save(root, path, text, expected);
         // El índice solo lee las notas: de un canvas le basta con saber que existe.
         if (result.status === 'saved' && NOTE_EXTENSION.test(path)) indexer.sync([path], false);
         return result;
@@ -231,6 +284,13 @@ export function registerIpc(
           cancelId: 1,
         });
         if (response !== 0) return null;
+        const inside = documentsOf(await listNotes(root)).filter((item) =>
+          isInside(item.path, path),
+        );
+        for (const { path: note } of inside) {
+          const content = await readNote(root, note).catch(() => null);
+          if (content) await snapshots.keep(root, note, content.text, true);
+        }
         try {
           await shell.trashItem(absolute);
         } catch (error) {
@@ -268,7 +328,7 @@ export function registerIpc(
       session.run(async (root) => {
         const text = await indexer.ask('linkMention', path, mention);
         if (text === null) throw new GrafoError('mention-changed');
-        const result = await saveNote(root, mention.path, text, mention.version);
+        const result = await save(root, mention.path, text, mention.version);
         if (result.status !== 'saved') throw new GrafoError('mention-changed');
         indexer.sync([mention.path], false);
         return null;
@@ -315,6 +375,37 @@ export function registerIpc(
       if (results === null) throw new GrafoError('index-not-ready');
       return results;
     },
+    'history:files': () => session.run((root) => snapshots.files(root)),
+    'history:versions': (_window, path) => session.run((root) => snapshots.versions(root, path)),
+    'history:read': (_window, path, at) => session.run((root) => snapshots.read(root, path, at)),
+    'history:restore': (_window, path, at) =>
+      change(async (root) => {
+        const text = await snapshots.read(root, path, at);
+        const current = await readNote(root, path).catch((error: unknown) => {
+          if (error instanceof GrafoError && error.code === 'entry-not-found') return null;
+          throw error;
+        });
+        if (current) await snapshots.keep(root, path, current.text, true);
+        const result = await saveNote(root, path, text, current?.version ?? null);
+        if (result.status !== 'saved') throw new GrafoError('unexpected');
+        return path;
+      }),
+    'plugins:list': () => session.run((root) => plugins.list(root)),
+    'plugins:enable': (_window, id, hash) =>
+      session.run(async (root) => {
+        await plugins.enable(root, id, hash);
+        return plugins.list(root);
+      }),
+    'plugins:disable': (_window, id) =>
+      session.run(async (root) => {
+        await plugins.disable(root, id);
+        return plugins.list(root);
+      }),
+    'plugins:open-folder': () =>
+      session.run(async (root) => {
+        await shell.openPath(await plugins.folder(root));
+        return null;
+      }),
     'window:close-reply': (window, saved) => {
       replyToCloseRequest(window, saved);
       return null;

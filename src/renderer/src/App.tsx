@@ -5,6 +5,8 @@ import { listenToShortcuts, runCommand } from './commands';
 import { CloseIcon } from './icons';
 import { OrganizationSettings } from './OrganizationSettings';
 import { Palette } from './Palette';
+import { HistoryView } from './HistoryView';
+import { SettingsDialog } from './settings/SettingsDialog';
 import { useAppStore, type Notice } from './store';
 import { VaultView } from './VaultView';
 import { WelcomeView } from './WelcomeView';
@@ -20,6 +22,8 @@ export function App() {
   const dismissError = useAppStore((state) => state.dismissError);
   const palette = useAppStore((state) => state.palette);
   const isConfiguring = useAppStore((state) => state.isConfiguring);
+  const settingsView = useAppStore((state) => state.settingsView);
+  const history = useAppStore((state) => state.history);
   const language = settings?.language;
 
   useEffect(() => {
@@ -39,6 +43,7 @@ export function App() {
 
   return (
     <div className="app">
+      {settings.isCssEnabled && settings.css !== '' && <style>{settings.css}</style>}
       {error && (
         <div className="notice" role="alert">
           <span>{messages.errors[error]}</span>
@@ -81,6 +86,10 @@ export function App() {
       ) : (
         <WelcomeView settings={settings} messages={messages} />
       )}
+      {settingsView && (
+        <SettingsDialog view={settingsView} settings={settings} messages={messages} />
+      )}
+      {history && <HistoryView initial={history.path} messages={messages} />}
       {isConfiguring && <OrganizationSettings messages={messages} />}
       {palette && (
         <Palette
@@ -117,6 +126,8 @@ function noticeText(notice: Notice, messages: Messages): string {
         .filter(Boolean)
         .join(' ');
     }
+    case 'plugin':
+      return `${name}: ${notice.text}`;
     case 'copy-saved':
       return messages.savedAsCopy(name);
     case 'links-not-updated':

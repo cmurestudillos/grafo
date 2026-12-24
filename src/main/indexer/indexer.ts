@@ -37,6 +37,8 @@ export interface IndexQueries {
   graph: { args: []; result: GraphData };
   tags: { args: []; result: TagCount[] };
   attachments: { args: []; result: string[] };
+  /** Texto que tenía cada nota la última vez que se leyó. */
+  textsOf: { args: [paths: string[]]; result: Record<string, string> };
   suggest: { args: [source: string]; result: LinkSuggestion[] };
   partsOf: { args: [source: string, target: string]; result: LinkParts };
   /** También espera a que el índice esté al día. */

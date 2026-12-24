@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type { ErrorCode } from '../../shared/errors';
 import { DEFAULT_GRAPH_SETTINGS, type GraphSettings } from '../../shared/graph';
 import type { IpcArgs, IpcChannel, IpcResult } from '../../shared/ipc';
+import type { Preferences } from '../../shared/preferences';
 import {
   activateTab,
   activeTab,
@@ -74,6 +75,8 @@ export type Notice =
         | 'properties-skipped';
       name: string;
     }
+  /** `name` es el plugin que lo envía. */
+  | { kind: 'plugin'; name: string; text: string }
   | { kind: 'links-updated' | 'move-undone'; name: string; move: EntryMove };
 
 /** Parte de una nota: un encabezado o un bloque. */
@@ -87,7 +90,8 @@ const MAX_ATTACHMENT_BYTES = 100 * 1024 * 1024;
 /** Lo que se elige en la ventana de búsqueda rápida. */
 export type PaletteMode = 'notes' | 'commands' | 'move' | 'attachments' | 'templates' | 'card';
 
-export type SidebarView = 'files' | 'search' | 'tags' | 'bookmarks';
+export type SidebarView = 'files' | 'search' | 'tags' | 'bookmarks' | `plugin:${string}`;
+export type SettingsView = 'appearance' | 'shortcuts' | 'recovery' | 'plugins';
 export type PanelView = 'links' | 'outline';
 
 /** Algo que debe hacer el editor del panel activo. */
@@ -130,6 +134,10 @@ export interface AppState {
   organization: Organization;
   /** Si se ve la configuración de notas diarias y plantillas. */
   isConfiguring: boolean;
+  /** Apartado abierto de la ventana de ajustes. */
+  settingsView: SettingsView | null;
+  /** Historial de versiones. `path` es el archivo que se muestra al abrirlo. */
+  history: { path: string | null } | null;
   editorRequest: EditorRequest | null;
   /** Archivo que el canvas del panel activo debe añadir como tarjeta. */
   cardRequest: string | null;
@@ -143,6 +151,14 @@ export interface AppState {
   loadSettings: () => Promise<void>;
   setLanguage: (language: Language) => Promise<void>;
   setEditorMode: (mode: EditorMode) => Promise<void>;
+  changePreferences: (change: Partial<Preferences>) => Promise<void>;
+  openSettings: (view: SettingsView | null) => void;
+  openHistory: (path: string | null) => void;
+  closeHistory: () => void;
+  /** Vuelve a una versión guardada. Devuelve si se ha podido. */
+  restoreVersion: (path: string, at: number) => Promise<boolean>;
+  reportError: (error: ErrorCode) => void;
+  notifyFromPlugin: (name: string, text: string) => void;
   pickVault: () => Promise<void>;
   createVault: () => Promise<void>;
   openRecent: (path: string) => Promise<void>;
@@ -546,6 +562,8 @@ export const useAppStore = create<AppState>()((set, get) => {
     panel: 'links',
     organization: DEFAULT_ORGANIZATION,
     isConfiguring: false,
+    settingsView: null,
+    history: null,
     editorRequest: null,
     cardRequest: null,
     revealed: null,
@@ -565,6 +583,34 @@ export const useAppStore = create<AppState>()((set, get) => {
       // Las pestañas nuevas empiezan con el último modo elegido.
       const settings = await call('settings:set-editor-mode', mode);
       if (settings) set({ settings });
+    },
+    changePreferences: async (changed) => {
+      const settings = await call('settings:change', changed);
+      if (settings) set({ settings });
+    },
+    openSettings: (settingsView) => {
+      set({ settingsView, history: null });
+    },
+    openHistory: (path) => {
+      set({ history: { path }, settingsView: null });
+    },
+    closeHistory: () => {
+      set({ history: null });
+    },
+    restoreVersion: async (path, at) => {
+      // Lo que falte por guardar también debe quedar en el historial.
+      if ((await sessionOf(path)?.flush()) === false) return false;
+      const restored = await call('history:restore', path, at);
+      if (!restored) return false;
+      applyListing(restored.listing);
+      await sessionOf(path)?.checkDisk();
+      return get().openNote(path);
+    },
+    reportError: (error) => {
+      set({ error });
+    },
+    notifyFromPlugin: (name, text) => {
+      set({ notice: { kind: 'plugin', name, text } });
     },
     pickVault: () => open(() => call('vault:pick')),
     createVault: () => open(() => call('vault:create')),
@@ -600,6 +646,8 @@ export const useAppStore = create<AppState>()((set, get) => {
         sidebar: 'files',
         organization: DEFAULT_ORGANIZATION,
         isConfiguring: false,
+        settingsView: null,
+        history: null,
         editorRequest: null,
         cardRequest: null,
         revealed: null,

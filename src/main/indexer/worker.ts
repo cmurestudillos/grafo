@@ -14,6 +14,7 @@ import {
   partsOf,
   planMove,
   suggestLinks,
+  textsOf,
 } from './linkQueries';
 import { VaultIndex, type SyncOptions } from './vaultIndex';
 
@@ -121,6 +122,8 @@ function evaluate(query: IndexQuery, source: VaultIndex): unknown {
       return graphOf(source.view());
     case 'attachments':
       return attachmentsOf(source.view());
+    case 'textsOf':
+      return textsOf(source.view(), ...query.args);
     case 'tags':
       return tagsOf(source.view());
     case 'suggest':

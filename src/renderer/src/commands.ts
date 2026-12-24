@@ -2,6 +2,7 @@
 import { messagesFor, type Messages } from '../../shared/i18n';
 import { activeTab, canTravel, groupsOf } from '../../shared/layout';
 import { isInside, parentOf } from '../../shared/paths';
+import { shortcutFrom, type KeyPress, type Shortcuts } from '../../shared/shortcuts';
 import type { EntryKind } from '../../shared/types';
 import { useAppStore, type AppState } from './store';
 
@@ -29,6 +30,8 @@ export type CommandId = OwnLabel | SharedLabel;
 interface Command {
   /** `Mod` es ⌘ en macOS y Ctrl en los demás. */
   shortcut?: string | { mac: string; other: string };
+  /** Su atajo no se puede cambiar. */
+  isFixed?: boolean;
   /** Solo tiene sentido sobre una fila del árbol: no aparece en la paleta. */
   needsTarget?: boolean;
   isAvailable: (state: AppState) => boolean;
@@ -102,6 +105,26 @@ const COMMANDS: Record<CommandId, Command> = {
       if (templateFolder === '' || !hasTemplates) state.configure(true);
       else state.openPalette('templates');
     },
+  },
+  'open-settings': {
+    shortcut: 'Mod+,',
+    isAvailable: () => true,
+    run: (state) => {
+      state.openSettings('appearance');
+    },
+  },
+  'open-history': {
+    isAvailable: inVault,
+    run: (state, target) => {
+      state.openHistory(pathOf(state, target) ?? null);
+    },
+  },
+  // Fijo: es la salida si los estilos dejan la interfaz inservible.
+  'toggle-css': {
+    shortcut: 'Mod+Shift+U',
+    isFixed: true,
+    isAvailable: ({ settings }) => settings !== null && settings.css.trim() !== '',
+    run: (state) => state.changePreferences({ isCssEnabled: !state.settings?.isCssEnabled }),
   },
   'configure-organization': {
     isAvailable: inVault,
@@ -313,15 +336,25 @@ export function runCommand(id: CommandId, target: Target | null = null): void {
   void COMMANDS[id].run(state, target);
 }
 
-const isMac = (): boolean => navigator.userAgent.includes('Mac');
+export const isMac = (): boolean => navigator.userAgent.includes('Mac');
 
 /** Clic que pide una pestaña nueva: el del botón central o con ⌘, que es Ctrl fuera de macOS. */
 export function wantsNewTab(event: Pick<MouseEvent, 'button' | 'metaKey' | 'ctrlKey'>): boolean {
   return event.button === 1 || (isMac() ? event.metaKey : event.ctrlKey);
 }
 
-function shortcutFor(id: CommandId, onMac: boolean): string | null {
-  const { shortcut } = COMMANDS[id];
+/** Las que admiten otro atajo en los ajustes. */
+export const CONFIGURABLE_COMMANDS = (Object.keys(COMMANDS) as CommandId[]).filter(
+  (id) => !COMMANDS[id].needsTarget && !COMMANDS[id].isFixed,
+);
+
+export function shortcutFor(
+  id: CommandId,
+  onMac: boolean,
+  shortcuts: Shortcuts = {},
+): string | null {
+  const { shortcut, isFixed } = COMMANDS[id];
+  if (!isFixed && Object.hasOwn(shortcuts, id)) return shortcuts[id] ?? null;
   if (typeof shortcut !== 'object') return shortcut ?? null;
   return onMac ? shortcut.mac : shortcut.other;
 }
@@ -330,7 +363,13 @@ const MAC_KEYS: Record<string, string> = { Mod: '⌘', Ctrl: '⌃', Alt: '⌥', 
 const KEY_NAMES: Record<string, string> = { ArrowLeft: '←', ArrowRight: '→', Tab: '⇥' };
 
 export function shortcutOf(id: CommandId, messages: Messages): string | null {
-  const keys = shortcutFor(id, isMac())?.split('+');
+  const { settings } = useAppStore.getState();
+  return shortcutName(shortcutFor(id, isMac(), settings?.shortcuts), messages);
+}
+
+/** Como se escribe en los menús del sistema. */
+export function shortcutName(shortcut: string | null, messages: Messages): string | null {
+  const keys = shortcut?.split('+');
   const key = keys?.pop();
   if (keys === undefined || key === undefined) return null;
   if (isMac()) {
@@ -342,28 +381,30 @@ export function shortcutOf(id: CommandId, messages: Messages): string | null {
   return [...names, key === 'Tab' ? key : (KEY_NAMES[key] ?? key)].join('+');
 }
 
-export type KeyPress = Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey'>;
-
-export function commandFor(event: KeyPress, onMac: boolean): CommandId | null {
-  const { key, ctrlKey, metaKey, shiftKey, altKey } = event;
-  // La tecla Windows se reserva para el sistema.
-  if (!onMac && metaKey) return null;
-  const pressed = [
-    ...((onMac ? metaKey : ctrlKey) ? ['Mod'] : []),
-    ...(onMac && ctrlKey ? ['Ctrl'] : []),
-    ...(altKey ? ['Alt'] : []),
-    ...(shiftKey ? ['Shift'] : []),
-    key.length === 1 ? key.toUpperCase() : key,
-  ].join('+');
+export function commandFor(
+  event: KeyPress,
+  onMac: boolean,
+  shortcuts: Shortcuts = {},
+): CommandId | null {
+  const pressed = shortcutFrom(event, onMac);
+  if (pressed === null) return null;
   const ids = Object.keys(COMMANDS) as CommandId[];
-  return ids.find((id) => shortcutFor(id, onMac) === pressed) ?? null;
+  return ids.find((id) => shortcutFor(id, onMac, shortcuts) === pressed) ?? null;
+}
+
+let isPaused = false;
+
+/** Mientras se elige un atajo, pulsarlo no debe ejecutar nada. */
+export function pauseShortcuts(isRecording: boolean): void {
+  isPaused = isRecording;
 }
 
 /** Devuelve la función que deja de escuchar. */
 export function listenToShortcuts(): () => void {
   const onKeyDown = (event: KeyboardEvent): void => {
-    const id = commandFor(event, isMac());
-    if (id === null || event.isComposing) return;
+    if (isPaused || event.isComposing) return;
+    const id = commandFor(event, isMac(), useAppStore.getState().settings?.shortcuts);
+    if (id === null) return;
     // Antes que el editor, que también usa algunas combinaciones.
     event.preventDefault();
     event.stopPropagation();

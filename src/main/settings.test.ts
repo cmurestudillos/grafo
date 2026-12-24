@@ -2,6 +2,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { DEFAULT_PREFERENCES } from '../shared/preferences';
 import { MAX_RECENT_VAULTS, SettingsStore } from './settings';
 
 let folder: string;
@@ -20,6 +21,7 @@ describe('SettingsStore', () => {
   it('empieza con valores por defecto', async () => {
     const store = await SettingsStore.load(file, 'es');
     expect(store.current).toEqual({
+      ...DEFAULT_PREFERENCES,
       language: 'es',
       editorMode: 'live',
       linksPanel: false,
@@ -32,6 +34,7 @@ describe('SettingsStore', () => {
     await store.setLanguage('en');
     await store.rememberVault('/notas/trabajo', 5);
     expect((await SettingsStore.load(file, 'es')).current).toEqual({
+      ...DEFAULT_PREFERENCES,
       language: 'en',
       editorMode: 'live',
       linksPanel: false,
@@ -63,6 +66,19 @@ describe('SettingsStore', () => {
     expect((await SettingsStore.load(file, 'es')).attachmentFolder('/a')).toBe('archivo/fotos');
   });
 
+  it('guarda las preferencias válidas y descarta las demás', async () => {
+    const store = await SettingsStore.load(file, 'es');
+    const shortcuts = { search: 'Mod+K', 'open-graph': null };
+    await store.change({ theme: 'dark', shortcuts });
+    expect((await SettingsStore.load(file, 'es')).current).toMatchObject({
+      ...{ theme: 'dark', shortcuts, css: '' },
+    });
+    const wrong = { theme: 'rosa', shortcuts: { search: 'K', a: 'Mod+J' }, snapshots: { days: 0 } };
+    await writeFile(file, JSON.stringify(wrong));
+    const { current } = await SettingsStore.load(file, 'es');
+    expect(current).toMatchObject({ ...DEFAULT_PREFERENCES, shortcuts: { a: 'Mod+J' } });
+  });
+
   it('olvida una bóveda', async () => {
     const store = await SettingsStore.load(file, 'es');
     await store.rememberVault('/a');
@@ -83,6 +99,7 @@ describe('SettingsStore', () => {
       await writeFile(file, content);
       const store = await SettingsStore.load(file, 'es');
       expect(store.current).toEqual({
+        ...DEFAULT_PREFERENCES,
         language: 'es',
         editorMode: 'live',
         linksPanel: false,

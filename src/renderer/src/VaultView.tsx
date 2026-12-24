@@ -17,6 +17,7 @@ import {
 } from './icons';
 import { LinksPanel } from './LinksPanel';
 import { OutlinePanel } from './OutlinePanel';
+import { PluginFrames, PluginViewButtons } from './plugins/PluginFrames';
 import { SearchPanel } from './SearchPanel';
 import { useAppStore } from './store';
 import { TagsPanel } from './TagsPanel';
@@ -69,6 +70,7 @@ export function VaultView({ vault, messages }: Props) {
           >
             <BookmarkIcon />
           </CommandButton>
+          <PluginViewButtons />
         </nav>
         {vault.unreadableFolders.length > 0 && (
           <p className="warning" title={vault.unreadableFolders.join('\n')}>
@@ -84,6 +86,7 @@ export function VaultView({ vault, messages }: Props) {
             <FileTree listing={vault} messages={messages} />
           </>
         )}
+        <PluginFrames />
         <div className="index-status">
           <small>{indexStatus && indexText(indexStatus, messages)}</small>
           <CommandButton id="rebuild-index" messages={messages}>

@@ -2,6 +2,9 @@ import { GrafoError, type ErrorCode } from './errors';
 import { parseGraphSettings, type GraphData, type GraphSettings } from './graph';
 import { parseLayout, type Layout } from './layout';
 import type { LinkTarget } from './links';
+import { isPluginId, type PluginInfo } from './plugins';
+import { parsePreferencesChange, type Preferences } from './preferences';
+import type { HistoryFile, Version } from './snapshots';
 import { parseOrganization, type Organization } from './organization';
 import {
   EDITOR_MODES,
@@ -34,6 +37,8 @@ export interface IpcContract {
   'settings:set-language': { args: [language: Language]; result: AppSettings };
   'settings:set-editor-mode': { args: [mode: EditorMode]; result: AppSettings };
   'settings:set-links-panel': { args: [isOpen: boolean]; result: AppSettings };
+  /** Tema, estilos, atajos y copias. */
+  'settings:change': { args: [change: Partial<Preferences>]; result: AppSettings };
   /** `null` si el usuario cancela el diálogo. */
   'vault:pick': { args: []; result: OpenedVault | null };
   'vault:create': { args: []; result: OpenedVault | null };
@@ -99,6 +104,18 @@ export interface IpcContract {
   'index:attachments': { args: []; result: string[] };
   /** La sintaxis está en `search/query.ts`. Empezar una búsqueda abandona la anterior. */
   'search:notes': { args: [text: string]; result: SearchResults };
+  /** Archivos con versiones guardadas, también los borrados. */
+  'history:files': { args: []; result: HistoryFile[] };
+  'history:versions': { args: [path: string]; result: Version[] };
+  'history:read': { args: [path: string, at: number]; result: string };
+  /** Antes guarda el contenido actual como otra versión. */
+  'history:restore': { args: [path: string, at: number]; result: EntryChange };
+  'plugins:list': { args: []; result: PluginInfo[] };
+  /** `hash` es el de lo que ha visto el usuario. Falla si el código ya es otro. */
+  'plugins:enable': { args: [id: string, hash: string]; result: PluginInfo[] };
+  'plugins:disable': { args: [id: string]; result: PluginInfo[] };
+  /** Muestra la carpeta de los plugins. La crea si no existe. */
+  'plugins:open-folder': { args: []; result: null };
   /** Respuesta a `window:close-request`: si ya no queda nada sin guardar. */
   'window:close-reply': { args: [saved: boolean]; result: null };
 }
@@ -197,6 +214,9 @@ const isGraphSettings: Guard<GraphSettings> = (value): value is GraphSettings =>
 const isOrganization: Guard<Organization> = (value): value is Organization =>
   parseOrganization(value) !== null;
 
+const isPreferencesChange: Guard<Partial<Preferences>> = (value): value is Partial<Preferences> =>
+  parsePreferencesChange(value) !== null;
+
 export const isLanguage: Guard<Language> = (value): value is Language =>
   LANGUAGES.some((language) => language === value);
 
@@ -205,6 +225,7 @@ const ARGUMENT_GUARDS: { [C in IpcChannel]: Guards<IpcArgs<C>> } = {
   'settings:set-language': [isLanguage],
   'settings:set-editor-mode': [isEditorMode],
   'settings:set-links-panel': [isBoolean],
+  'settings:change': [isPreferencesChange],
   'vault:pick': [],
   'vault:create': [],
   'vault:open-recent': [isPath],
@@ -243,6 +264,14 @@ const ARGUMENT_GUARDS: { [C in IpcChannel]: Guards<IpcArgs<C>> } = {
   'index:tags': [],
   'index:attachments': [],
   'search:notes': [isText],
+  'history:files': [],
+  'history:versions': [isPath],
+  'history:read': [isPath, isPosition],
+  'history:restore': [isPath, isPosition],
+  'plugins:list': [],
+  'plugins:enable': [isPluginId, isText],
+  'plugins:disable': [isPluginId],
+  'plugins:open-folder': [],
   'window:close-reply': [isBoolean],
 };
 

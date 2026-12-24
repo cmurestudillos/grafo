@@ -17,6 +17,8 @@ interface Props {
 export function CommandButton({ id, messages, isEnabled, isPressed, children }: Props) {
   const canRun = useAppStore((state) => isEnabled ?? isAvailable(id, state));
   const label = labelOf(id, messages);
+  // Vuelve a pintarse si cambian los atajos.
+  useAppStore((state) => state.settings?.shortcuts);
   const shortcut = shortcutOf(id, messages);
   return (
     <button

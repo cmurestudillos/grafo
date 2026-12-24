@@ -13,6 +13,7 @@ import {
   parentOf,
 } from '../../shared/paths';
 import { availableCommands, labelOf, runCommand, shortcutOf, wantsNewTab } from './commands';
+import { pluginCommands } from './plugins/runtime';
 import { useAppStore, type PaletteMode } from './store';
 
 const MAX_SHOWN = 50;
@@ -187,17 +188,27 @@ function useCandidates(mode: PaletteMode, target: string | null, messages: Messa
     const state = useAppStore.getState();
     switch (mode) {
       case 'commands':
-        return availableCommands(state).map((id) =>
-          candidate({
-            id,
-            title: labelOf(id, messages),
-            detail: '',
-            shortcut: shortcutOf(id, messages),
-            run: () => {
-              runCommand(id);
-            },
-          }),
-        );
+        return [
+          ...availableCommands(state).map((id) =>
+            candidate({
+              id,
+              title: labelOf(id, messages),
+              detail: '',
+              shortcut: shortcutOf(id, messages),
+              run: () => {
+                runCommand(id);
+              },
+            }),
+          ),
+          ...pluginCommands().map(({ run, ...command }) =>
+            candidate({
+              ...command,
+              run: () => {
+                run();
+              },
+            }),
+          ),
+        ];
       case 'move':
       case 'attachments':
         return ['', ...(vault?.folders ?? [])]

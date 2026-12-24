@@ -212,6 +212,20 @@ export function attachmentsOf({ database }: IndexView): string[] {
     .all();
 }
 
+export function textsOf({ database }: IndexView, paths: string[]): Record<string, string> {
+  const query = database
+    .prepare<[string], string>(
+      'SELECT body FROM note_text JOIN files ON files.id = note_text.rowid WHERE path = ?',
+    )
+    .pluck();
+  return Object.fromEntries(
+    paths.flatMap((path) => {
+      const text = query.get(path);
+      return text === undefined ? [] : [[path, text]];
+    }),
+  );
+}
+
 export function partsOf(
   { database, resolver }: IndexView,
   source: string,

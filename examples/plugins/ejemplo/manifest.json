@@ -1,0 +1,6 @@
+{
+  "name": "Ejemplo",
+  "version": "1.0.0",
+  "description": "Cuenta las palabras de la nota abierta y muestra el tiempo de lectura.",
+  "permissions": ["notes:read"]
+}

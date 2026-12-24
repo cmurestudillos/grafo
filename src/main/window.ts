@@ -1,7 +1,8 @@
 import { join } from 'node:path';
-import { app, BrowserWindow, dialog, nativeTheme } from 'electron';
+import { app, BrowserWindow, dialog, nativeTheme, session } from 'electron';
 import type { Messages } from '../shared/i18n';
 import type { IpcEventName } from '../shared/ipc';
+import { PLUGIN_SCHEME } from '../shared/plugins';
 
 /** Si la interfaz no contesta en este tiempo, decide el usuario. */
 const CLOSE_REPLY_TIMEOUT_MS = 5_000;
@@ -17,6 +18,19 @@ export function markAsListening(window: BrowserWindow): void {
 
 export function replyToCloseRequest(window: BrowserWindow, saved: boolean): void {
   closeReplies.get(window)?.(saved);
+}
+
+/**
+ * La interfaz no usa la red, y los plugins no deben poder usarla: lo que se escape de su política
+ * de contenido, como WebRTC, acaba en un proxy que no existe.
+ */
+export async function blockNetwork(): Promise<void> {
+  const isDevelopment = process.env['ELECTRON_RENDERER_URL'] !== undefined;
+  await session.defaultSession.setProxy({
+    proxyRules: 'socks5://127.0.0.1:9',
+    // En desarrollo, la interfaz se sirve desde este mismo equipo.
+    proxyBypassRules: isDevelopment ? '' : '<-loopback>',
+  });
 }
 
 export function createMainWindow(messages: () => Messages): BrowserWindow {
@@ -40,6 +54,10 @@ export function createMainWindow(messages: () => Messages): BrowserWindow {
   window.webContents.on('will-navigate', (event) => {
     event.preventDefault();
   });
+  window.webContents.on('will-frame-navigate', (event) => {
+    if (!event.isMainFrame && !event.url.startsWith(`${PLUGIN_SCHEME}:`)) event.preventDefault();
+  });
+  window.webContents.setWebRTCIPHandlingPolicy('disable_non_proxied_udp');
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   window.webContents.session.setPermissionRequestHandler((_contents, _permission, callback) => {
     callback(false);

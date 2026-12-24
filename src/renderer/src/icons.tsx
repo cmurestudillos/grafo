@@ -268,3 +268,11 @@ export function ChevronIcon() {
     </Icon>
   );
 }
+
+export function PluginIcon() {
+  return (
+    <Icon>
+      <path d="M9 4v4M15 4v4M7 8h10v4a5 5 0 0 1-10 0zM12 17v3" />
+    </Icon>
+  );
+}

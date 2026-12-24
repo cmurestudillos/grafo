@@ -330,3 +330,25 @@ Acordadas en la fase 10, el 2026-12-24:
 - **Enlaces web:** se abren en el navegador; no se incrustan páginas. Motivo: seguridad y uso sin
   conexión.
 - **Vista:** la posición y la escala se recuerdan hasta cerrar la ventana. Después se ve todo.
+
+Acordadas en la fase 11, el 2026-12-24:
+
+- **Permisos de los plugins:** cada uno se ejecuta en un marco aislado (`sandbox`, origen opaco), sin
+  interfaz, disco ni red, y solo habla con Grafo por mensajes. Leer y cambiar notas son permisos que
+  declara y que el usuario acepta. Motivo: elección del usuario; su código viene en la bóveda, que
+  puede ser descargada o sincronizada.
+- **Aceptación:** empiezan desactivados. Se acepta la huella de `manifest.json` y `main.js`, que se
+  guarda en los datos de la aplicación; si cambia, el plugin se para hasta aceptarlo otra vez.
+- **Red de la ventana:** la sesión de la interfaz usa un proxy que no existe, y las imágenes de internet
+  se descargan con otra sesión. Motivo: la política de contenido no detiene WebRTC.
+- **Post-procesadores:** solo en modo lectura y sobre la nota entera. Necesitan `notes:read`, porque
+  reciben su contenido, y su HTML vuelve a pasar por el saneado.
+- **Plugins bloqueados:** si no responden durante unos 9 segundos, se paran y se pueden reiniciar.
+- **Snapshots:** versiones comprimidas en los datos de la aplicación, tomadas antes de cada cambio, con
+  intervalo y días configurables (5 minutos y 30 días al empezar) y 500 MB por bóveda. Siguen los
+  cambios de nombre hechos en Grafo. Motivo de que sean configurables: elección del usuario.
+- **Cambios de otra aplicación:** la versión anterior de una nota sale del índice. Los canvas no están
+  en él, así que solo tienen versiones de lo que cambia Grafo.
+- **Tema y estilos:** son de la aplicación, no de la bóveda. Una bóveda ajena no puede traer estilos.
+- **Atajos:** Ctrl/Cmd+, abre los ajustes. Ctrl/Cmd+Mayús+U activa o desactiva los estilos propios y no
+  se puede cambiar: es la salida si dejan la interfaz inservible.

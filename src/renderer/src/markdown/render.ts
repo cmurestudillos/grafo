@@ -25,6 +25,8 @@ interface CalloutData {
   title: PhrasingContent[];
 }
 
+const ID_PREFIX = /^user-content-/;
+
 const callouts = new WeakMap<Blockquote, CalloutData>();
 
 /**
@@ -204,6 +206,26 @@ function splitCallout(node: Blockquote, text: string): void {
   callouts.set(node, { callout, title: isEmpty ? [] : title });
   if (body.length > 0) paragraph.children = body;
   else node.children.shift();
+}
+
+/** Vuelve a pasar el HTML por la lista blanca: el que devuelve un plugin no es de fiar. */
+export function sanitizeHtml(html: string): HastRoot {
+  const tree = raw.runSync({ type: 'root', children: [{ type: 'raw', value: html }] });
+  removePrefix(tree);
+  return sanitize.runSync(tree);
+}
+
+/** El saneado antepone su prefijo a los `id`, y estos ya lo llevan. */
+function removePrefix(node: HastRoot | HastRoot['children'][number]): void {
+  if (node.type === 'element') {
+    for (const name of ['id', 'name', 'ariaDescribedBy', 'ariaLabelledBy']) {
+      const value = node.properties[name];
+      const clean = (text: string | number): string => String(text).replace(ID_PREFIX, '');
+      if (typeof value === 'string') node.properties[name] = clean(value);
+      else if (Array.isArray(value)) node.properties[name] = value.map(clean);
+    }
+  }
+  if ('children' in node) for (const child of node.children) removePrefix(child);
 }
 
 const raw = unified().use(rehypeRaw).freeze();

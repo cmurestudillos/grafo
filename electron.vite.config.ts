@@ -8,6 +8,8 @@ const CSP = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: grafo-file:",
   "font-src 'self'",
+  // Los plugins: ni ellos pueden llevar su marco a otra dirección.
+  'frame-src grafo-plugin:',
 ].join('; ');
 
 /** Solo en build: en desarrollo, la recarga de Vite necesita scripts en línea y WebSocket. */

@@ -2,6 +2,7 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { basename, dirname } from 'node:path';
 import { isEditorMode, isLanguage } from '../shared/ipc';
 import { relocatePath } from '../shared/paths';
+import { parsePreferences, type Preferences } from '../shared/preferences';
 import type { AppSettings, EditorMode, Language, RecentVault } from '../shared/types';
 
 export const MAX_RECENT_VAULTS = 10;
@@ -41,6 +42,10 @@ export class SettingsStore {
 
   setLinksPanel(linksPanel: boolean): Promise<AppSettings> {
     return this.#update({ ...this.#settings, linksPanel });
+  }
+
+  change(change: Partial<Preferences>): Promise<AppSettings> {
+    return this.#update({ ...this.#settings, ...change });
   }
 
   attachmentFolder(path: string): string | undefined {
@@ -116,6 +121,7 @@ function parseSettings(stored: unknown, defaultLanguage: Language): AppSettings 
   const source = isRecord(stored) ? stored : {};
   const recents = Array.isArray(source['recentVaults']) ? source['recentVaults'] : [];
   return {
+    ...parsePreferences(source),
     language: isLanguage(source['language']) ? source['language'] : defaultLanguage,
     editorMode: isEditorMode(source['editorMode']) ? source['editorMode'] : 'live',
     linksPanel: source['linksPanel'] === true,

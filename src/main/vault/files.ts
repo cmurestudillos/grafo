@@ -71,6 +71,8 @@ export async function saveNote(
   path: string,
   text: string,
   expected: string | null,
+  /** Recibe lo que hay en el disco justo antes de sustituirlo. */
+  onReplace?: (previous: string) => Promise<void>,
 ): Promise<SaveResult> {
   let file: string;
   try {
@@ -94,7 +96,10 @@ export async function saveNote(
 
   try {
     if (current === null) await writeFile(file, bytes, { flag: 'wx' });
-    else await replaceFile(file, bytes);
+    else {
+      await onReplace?.(current.toString('utf8'));
+      await replaceFile(file, bytes);
+    }
   } catch (error) {
     throw toEntryError(error);
   }

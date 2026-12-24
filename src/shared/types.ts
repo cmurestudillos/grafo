@@ -1,4 +1,5 @@
 import type { Context } from './mentions';
+import type { Preferences } from './preferences';
 
 export const LANGUAGES = ['es', 'en'] as const;
 export type Language = (typeof LANGUAGES)[number];
@@ -16,7 +17,7 @@ export interface RecentVault {
   attachmentFolder?: string;
 }
 
-export interface AppSettings {
+export interface AppSettings extends Preferences {
   language: Language;
   /** Último modo usado: las notas se abren en él. */
   editorMode: EditorMode;

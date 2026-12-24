@@ -89,12 +89,10 @@ Terminada cuando: un `.canvas` existente se abre y se guarda sin perder datos.
 
 ## Fase 11. Personalización
 
-- [ ] Temas y snippet CSS
-- [ ] Atajos configurables
-- [ ] Snapshots y recuperación
-- [ ] API de plugins
-
-Decisiones pendientes: permisos de los plugins, porque ejecutan código guardado en la bóveda.
+- [x] Temas y snippet CSS
+- [x] Atajos configurables
+- [x] Snapshots y recuperación
+- [x] API de plugins
 
 Terminada cuando: un plugin de ejemplo registra un comando, una vista y un post-procesador.
 
