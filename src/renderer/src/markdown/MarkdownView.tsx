@@ -22,6 +22,7 @@ import { Image, VaultImage } from './images';
 import { useResolvedLink } from './links';
 import { postProcess, usePluginStore } from '../plugins/runtime';
 import { fromHtml, toHtml } from './postProcess';
+import { LARGE_TEXT, LargeContent, renderAside } from './LargeContent';
 import { renderMarkdown, type HastRoot } from './render';
 
 /** Notas incrustadas unas dentro de otras. */
@@ -51,9 +52,13 @@ interface Props {
   onToggleTask?: (line: number) => void;
   /** Si pasa por los post-procesadores de los plugins. Solo la nota entera en modo lectura. */
   isProcessed?: boolean;
+  /** Línea que debe verse cuanto antes, si la nota es enorme. */
+  firstLine?: number;
+  /** Una nota enorme avisa cada vez que se pinta otro tramo. */
+  onGrow?: () => void;
 }
 
-export function MarkdownView({ text, path, onToggleTask, isProcessed }: Props) {
+export function MarkdownView({ text, path, onToggleTask, isProcessed, firstLine, onGrow }: Props) {
   const language = useAppStore((state) => state.settings?.language ?? 'es');
   return (
     <Markdown
@@ -63,6 +68,8 @@ export function MarkdownView({ text, path, onToggleTask, isProcessed }: Props) {
       ancestors={[]}
       onToggleTask={onToggleTask ?? null}
       isProcessed={isProcessed ?? false}
+      firstLine={firstLine ?? 1}
+      onGrow={onGrow}
     />
   );
 }
@@ -89,30 +96,70 @@ function Markdown({
   ancestors,
   onToggleTask,
   isProcessed = false,
-}: RenderContext & { text: string; isProcessed?: boolean }) {
-  const tree = useMemo(() => {
-    const { footnotes, footnoteBack } = messages;
-    return renderMarkdown(text, { footnotes, footnoteBack });
-  }, [text, messages]);
+  firstLine = 1,
+  onGrow,
+}: RenderContext & {
+  text: string;
+  isProcessed?: boolean;
+  firstLine?: number;
+  onGrow?: (() => void) | undefined;
+}) {
+  const isLarge = isProcessed && text.length > LARGE_TEXT;
+  const tree = useTree(text, path, messages, isLarge);
   const processed = useProcessed(tree, path, isProcessed);
-  const content = useMemo(() => toReact(processed), [processed]);
+  const content = useMemo(
+    () => (isLarge || processed === null ? null : toReact(processed)),
+    [processed, isLarge],
+  );
   const context = useMemo(
     () => ({ path, messages, ancestors, onToggleTask }),
     [path, messages, ancestors, onToggleTask],
   );
   return (
     <Context.Provider value={context}>
-      <div className="markdown">{content}</div>
+      {isLarge && processed ? (
+        <LargeContent tree={processed} toReact={toReact} firstLine={firstLine} onGrow={onGrow} />
+      ) : (
+        <div className="markdown" aria-busy={isLarge}>
+          {content}
+        </div>
+      )}
     </Context.Provider>
   );
 }
 
+/** Las notas enormes se interpretan aparte. Hasta que llegan, `null` o lo que ya se veía. */
+function useTree(
+  text: string,
+  path: string,
+  messages: Messages,
+  isLarge: boolean,
+): HastRoot | null {
+  const small = useMemo(() => {
+    const { footnotes, footnoteBack } = messages;
+    return isLarge ? null : renderMarkdown(text, { footnotes, footnoteBack });
+  }, [text, messages, isLarge]);
+  const [large, setLarge] = useState<{ path: string; tree: HastRoot }>();
+  useEffect(() => {
+    if (!isLarge) return;
+    let isCurrent = true;
+    const { footnotes, footnoteBack } = messages;
+    void renderAside(text, { footnotes, footnoteBack }).then((tree) => {
+      if (isCurrent) setLarge({ path, tree });
+    });
+    return () => {
+      isCurrent = false;
+    };
+  }, [text, path, messages, isLarge]);
+  return small ?? (large?.path === path ? large.tree : null);
+}
+
 /** El árbol después de los plugins. Mientras contestan, o si fallan, el original. */
-function useProcessed(tree: HastRoot, path: string, isNeeded: boolean): HastRoot {
+function useProcessed(tree: HastRoot | null, path: string, isNeeded: boolean): HastRoot | null {
   const processors = usePluginStore((state) => state.processors);
   const [result, setResult] = useState<{ source: HastRoot; tree: HastRoot }>();
   useEffect(() => {
-    if (!isNeeded || processors === '') return;
+    if (!isNeeded || processors === '' || tree === null) return;
     let isCurrent = true;
     const html = toHtml(tree);
     void postProcess(html, path).then((changed) => {

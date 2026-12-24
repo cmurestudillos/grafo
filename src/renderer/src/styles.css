@@ -749,6 +749,12 @@ small {
   padding: 12px 24px 40vh;
 }
 
+/* En una nota enorme, lo que no está a la vista no se coloca ni se pinta. */
+.markdown.large > * {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 3em;
+}
+
 .markdown {
   overflow-wrap: break-word;
   font: 17px/1.65 var(--font-reading);

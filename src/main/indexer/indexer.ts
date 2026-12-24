@@ -81,6 +81,7 @@ export class Indexer {
     await this.close();
     this.#root = root;
     this.#start(root);
+    this.#searcher.prepare();
   }
 
   sync(paths: string[], scan: boolean): void {

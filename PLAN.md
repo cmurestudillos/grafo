@@ -98,10 +98,13 @@ Terminada cuando: un plugin de ejemplo registra un comando, una vista y un post-
 
 ## Fase 12. Rendimiento y empaquetado
 
-- [ ] Bóveda sintética de 10.000 notas y mediciones
-- [ ] Modo lectura con notas enormes: una de 320 KB, con 4.000 tablas y fórmulas, tarda unos 8 s
-- [ ] electron-builder para macOS, Windows y Linux
+- [x] Bóveda sintética de 10.000 notas y mediciones (`npm run bench`)
+- [x] Modo lectura con notas enormes: la de 320 KB, con 4.000 tablas y fórmulas, se ve en 0,6-0,9 s
+- [x] electron-builder para macOS, Windows y Linux
+- [x] Instalador de macOS (Apple Silicon) comprobado: e2e y mediciones con la aplicación instalada
+- [x] GitHub Actions: tests e instaladores en los tres sistemas; con un tag `v*`, borrador de release
+- [ ] Primera ejecución de GitHub Actions en verde en macOS, Windows y Linux (tras el push del usuario)
 
-Decisiones pendientes: firma de los instaladores; cómo verificar Windows y Linux.
+Decisiones pendientes: ninguna. Están en `SPEC.md`.
 
 Terminada cuando: hay instaladores y se cumplen los objetivos de rendimiento.

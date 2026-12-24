@@ -9,6 +9,7 @@ import {
   type Locator,
   type Page,
 } from '@playwright/test';
+import { target } from './target';
 
 let folder: string;
 let vault: string;
@@ -32,7 +33,7 @@ async function launch(): Promise<void> {
     ),
   );
   app = await electron.launch({
-    args: ['.'],
+    ...target,
     // Playwright impone un tema claro si no se le dice que no.
     colorScheme: null,
     env: { ...env, GRAFO_USER_DATA: userData },

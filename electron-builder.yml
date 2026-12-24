@@ -1,0 +1,60 @@
+appId: app.grafo
+productName: Grafo
+directories:
+  output: dist
+# Cada plataforma repite lo que incluye: con solo exclusiones entraría el proyecto entero.
+# La interfaz ya va compilada en `out`. De `node_modules` solo entra lo que usa el proceso main.
+files:
+  - out/**
+  - package.json
+  - '!node_modules/better-sqlite3/{deps,src}/**'
+  - '!node_modules/better-sqlite3/binding.gyp'
+  - '!node_modules/better-sqlite3/prebuilds/linuxmusl*'
+# better-sqlite3 ya trae un binario para cada sistema: no hay nada que compilar.
+npmRebuild: false
+asarUnpack:
+  - '**/*.node'
+artifactName: ${productName}-${version}-${os}-${arch}.${ext}
+# Nunca se publica desde aquí: los instaladores se quedan en `dist`.
+publish: null
+
+mac:
+  category: public.app-category.productivity
+  target:
+    - { target: dmg, arch: [arm64, x64] }
+    - { target: zip, arch: [arm64, x64] }
+  # Firma local, sin certificado: Apple Silicon no abre nada sin firmar. Para distribuirla sin
+  # avisos hacen falta un certificado de Apple, `hardenedRuntime: true` y `notarize: true`.
+  identity: '-'
+  hardenedRuntime: false
+  notarize: false
+  files:
+    - out/**
+    - package.json
+    - '!node_modules/better-sqlite3/prebuilds/{linux,win32}*'
+
+win:
+  target:
+    - { target: nsis, arch: [x64] }
+  files:
+    - out/**
+    - package.json
+    - '!node_modules/better-sqlite3/prebuilds/{linux,darwin}*'
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  # Desinstalar no borra los ajustes, el historial ni las copias.
+  deleteAppDataOnUninstall: false
+
+linux:
+  category: Office
+  # El escritorio agrupa las ventanas con el icono de la aplicación.
+  syncDesktopName: true
+  maintainer: Grafo <grafo@localhost>
+  target:
+    - { target: AppImage, arch: [x64] }
+    - { target: deb, arch: [x64] }
+  files:
+    - out/**
+    - package.json
+    - '!node_modules/better-sqlite3/prebuilds/{win32,darwin}*'

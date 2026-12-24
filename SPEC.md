@@ -352,3 +352,19 @@ Acordadas en la fase 11, el 2026-12-24:
 - **Tema y estilos:** son de la aplicación, no de la bóveda. Una bóveda ajena no puede traer estilos.
 - **Atajos:** Ctrl/Cmd+, abre los ajustes. Ctrl/Cmd+Mayús+U activa o desactiva los estilos propios y no
   se puede cambiar: es la salida si dejan la interfaz inservible.
+
+Acordadas en la fase 12, el 2026-12-24:
+
+- **Firma:** los instaladores no llevan certificado; en macOS, solo la firma local que exige Apple
+  Silicon. Motivo: elección del usuario. El sistema avisa la primera vez que se abre.
+- **Windows y Linux:** se verifican en GitHub Actions, con todos los tests contra la aplicación
+  empaquetada. Motivo: elección del usuario; el equipo de desarrollo es un Mac.
+- **Releases:** al subir un tag `v*`, GitHub Actions crea los instaladores y, si los tres sistemas
+  pasan, un borrador de release que publica el usuario. Motivo: petición del usuario.
+- **Objetivos de rendimiento** con 10.000 notas, que comprueba `npm run bench`: bóveda a la vista en
+  1 s; índice en 30 s la primera vez y 3 s después; abrir una nota en 200 ms; buscar en 100 ms;
+  escribir y desplazarse sin fotogramas de más de 50 ms; una nota de 320 KB, en lectura en 1 s.
+- **Notas enormes en lectura:** a partir de 100.000 caracteres se interpretan en un worker y se pintan
+  por tramos. Las demás siguen como estaban, sin esperas.
+- **Dependencias:** en `dependencies` solo va lo que usa el proceso main, que es lo que se empaqueta.
+  Lo de la interfaz va compilado y está en `devDependencies`.

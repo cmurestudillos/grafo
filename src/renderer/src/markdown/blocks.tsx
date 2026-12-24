@@ -79,12 +79,26 @@ function styleOf({ color, fontStyle }: ThemedToken): CSSProperties {
   };
 }
 
+let katex: Promise<typeof import('./katex')> | undefined;
+
+/**
+ * Una sola carga para todas las fórmulas: cada `import()` recorre la página en busca de sus
+ * estilos, y con miles de fórmulas eso tarda segundos.
+ */
+function loadKatex(): Promise<typeof import('./katex')> {
+  katex ??= import('./katex').catch((error: unknown) => {
+    katex = undefined;
+    throw error;
+  });
+  return katex;
+}
+
 export function Formula({ tex, isDisplay }: { tex: string; isDisplay: boolean }) {
   const host = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
     let isCurrent = true;
-    void import('./katex')
+    void loadKatex()
       .then(({ renderMath }) => {
         if (isCurrent && host.current) renderMath(tex, host.current, isDisplay);
       })

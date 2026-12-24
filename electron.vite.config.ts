@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'electron-vite';
 import type { Plugin } from 'vite';
@@ -39,7 +40,15 @@ export default defineConfig({
   },
   renderer: {
     plugins: [react(), contentSecurityPolicy()],
+    resolve: {
+      alias: {
+        // Su versión para navegador usa `document`, que no existe en el worker del Markdown.
+        'decode-named-character-reference': createRequire(import.meta.url).resolve(
+          'decode-named-character-reference',
+        ),
+      },
+    },
     // Las fuentes de KaTeX van en archivos: la CSP no admite fuentes `data:`.
-    build: { assetsInlineLimit: 0 },
+    build: { assetsInlineLimit: 0, minify: true },
   },
 });

@@ -169,10 +169,17 @@ function imagesOf(data: DataTransfer | null): File[] {
 /** Primera línea visible en el modo lectura, desde 1. */
 function topLineOf(reading: HTMLElement): number | null {
   const { top } = reading.getBoundingClientRect();
-  for (const element of blocksOf(reading)) {
-    if (element.getBoundingClientRect().bottom > top + 1) return Number(element.dataset['line']);
+  const blocks = blocksOf(reading);
+  // Van en orden: por bisección, una nota con miles de bloques se desplaza igual de bien.
+  let start = 0;
+  let end = blocks.length;
+  while (start < end) {
+    const middle = (start + end) >> 1;
+    if ((blocks[middle]?.getBoundingClientRect().bottom ?? 0) > top + 1) end = middle;
+    else start = middle + 1;
   }
-  return null;
+  const line = blocks[start]?.dataset['line'];
+  return line === undefined ? null : Number(line);
 }
 
 function showLine(reading: HTMLElement, line: number): void {
@@ -183,6 +190,13 @@ function showLine(reading: HTMLElement, line: number): void {
   }
   if (line <= 1) reading.scrollTop = 0;
   else target?.scrollIntoView({ block: 'start' });
+}
+
+/** Si una nota enorme se está pintando y aún no ha llegado a esa línea. */
+function isMissing(reading: HTMLElement, line: number): boolean {
+  if (reading.querySelector(':scope > .markdown[aria-busy=true]') === null) return false;
+  const last = [...blocksOf(reading)].at(-1);
+  return last === undefined || Number(last.dataset['line']) <= line;
 }
 
 /** Bloques de primer nivel de la nota, no los de las notas incrustadas. */
@@ -207,6 +221,8 @@ export function Editor({
   const reading = useRef<HTMLDivElement>(null);
   /** Línea que se ve arriba: se conserva al cambiar de modo. */
   const topLine = useRef(firstLine);
+  /** Línea a la que hay que ir en cuanto se pinte. */
+  const pendingLine = useRef<number | null>(null);
   const lineTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   /** Si el editor ya tiene contenido. */
   const isLoaded = useRef(false);
@@ -232,6 +248,18 @@ export function Editor({
     },
     [saveLine],
   );
+
+  const goToLine = useCallback((line: number) => {
+    if (reading.current === null) return;
+    showLine(reading.current, line);
+    pendingLine.current = line > 1 && isMissing(reading.current, line) ? line : null;
+  }, []);
+  const onGrow = useCallback(() => {
+    if (pendingLine.current !== null) goToLine(pendingLine.current);
+  }, [goToLine]);
+  const forgetPending = (): void => {
+    pendingLine.current = null;
+  };
 
   useEffect(() => {
     if (host.current === null) return;
@@ -340,9 +368,9 @@ export function Editor({
     if (topLine.current > 1) {
       const line = editor.state.doc.line(Math.min(topLine.current, editor.state.doc.lines));
       editor.dispatch({ effects: EditorView.scrollIntoView(line.from, { y: 'start' }) });
-      if (reading.current) showLine(reading.current, line.number);
+      goToLine(line.number);
     }
-  }, [revision, scrolledTo]);
+  }, [revision, scrolledTo, goToLine]);
 
   useEffect(() => {
     view.current?.dispatch({ effects: locating.reconfigure(notePath.of(path)) });
@@ -360,8 +388,8 @@ export function Editor({
       const line = editor.state.doc.line(Math.min(topLine.current, editor.state.doc.lines));
       editor.dispatch({ effects: EditorView.scrollIntoView(line.from, { y: 'start' }) });
     }
-    if (reading.current) showLine(reading.current, topLine.current);
-  }, [mode]);
+    goToLine(topLine.current);
+  }, [mode, goToLine]);
 
   useEffect(() => {
     const editor = view.current;
@@ -373,10 +401,10 @@ export function Editor({
       selection: { anchor: line.from },
       effects: EditorView.scrollIntoView(line.from, { y: 'start' }),
     });
-    if (reading.current) showLine(reading.current, line.number);
+    goToLine(line.number);
     scrolledTo(line.number);
     useAppStore.getState().jumped();
-  }, [jump, scrolledTo]);
+  }, [jump, scrolledTo, goToLine]);
 
   const focusRequested = useAppStore((state) => state.focusRequested);
   useEffect(() => {
@@ -413,12 +441,24 @@ export function Editor({
           tabIndex={0}
           role="article"
           aria-label={label}
+          // Si el usuario se mueve antes de que llegue la línea pendiente, manda él.
+          onWheel={forgetPending}
+          onPointerDown={forgetPending}
+          onKeyDown={forgetPending}
           onScroll={({ currentTarget }) => {
+            if (pendingLine.current !== null) return;
             scrolledTo(topLineOf(currentTarget) ?? topLine.current);
           }}
         >
           {view.current && <ReadingHead text={readingText} path={path} view={view.current} />}
-          <MarkdownView text={readingText} path={path} onToggleTask={onToggleTask} isProcessed />
+          <MarkdownView
+            text={readingText}
+            path={path}
+            onToggleTask={onToggleTask}
+            isProcessed
+            firstLine={topLine.current}
+            onGrow={onGrow}
+          />
         </div>
       )}
     </>

@@ -37,6 +37,11 @@ export class Searcher {
     });
   }
 
+  /** Arranca el hilo antes de que haga falta: la primera búsqueda no tiene que esperarlo. */
+  prepare(): void {
+    this.#worker ??= this.#start();
+  }
+
   /** Cuando termina, el archivo del índice ya no está en uso. */
   async stop(): Promise<void> {
     const worker = this.#worker;

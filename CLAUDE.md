@@ -34,6 +34,8 @@ Usa Node 22.16.0 (`nvm use`). Vitest no admite Node 23.
 - `npm run typecheck`, `npm run lint`, `npm run format:check`
 - `npm test`: tests unitarios (Vitest)
 - `npm run test:e2e`: compila y ejecuta los tests e2e (Playwright)
+- `npm run bench`: mide la aplicación con 10.000 notas; falla si no llega a los objetivos
+- `npm run dist`: instaladores en `dist/`. Los de Windows y Linux los crea GitHub Actions
 
 ## Estructura
 
@@ -42,6 +44,8 @@ Usa Node 22.16.0 (`nvm use`). Vitest no admite Node 23.
 - `src/preload`: puente mínimo; expone `window.grafo`
 - `src/renderer`: interfaz React; no importa `electron` ni módulos de Node
 - `e2e`: tests de la aplicación completa
+- `scripts`: bóveda sintética y mediciones
+- `electron-builder.yml`, `build/`, `.github/workflows`: empaquetado, icono y CI
 - `examples/plugins`, `docs/plugins.md`: plugin de ejemplo y API de plugins
 
 ## Convenciones

@@ -11,6 +11,7 @@ import {
   type Locator,
   type Page,
 } from '@playwright/test';
+import { target } from './target';
 
 let folder: string;
 let vault: string;
@@ -89,7 +90,7 @@ test.beforeEach(async () => {
       (entry): entry is [string, string] => entry[1] !== undefined,
     ),
   );
-  app = await electron.launch({ args: ['.'], env: { ...env, GRAFO_USER_DATA: userData } });
+  app = await electron.launch({ ...target, env: { ...env, GRAFO_USER_DATA: userData } });
   page = await app.firstWindow();
   await page.getByRole('button', { name: /^Bóveda/ }).click();
   await expect(row('Uno')).toBeVisible();
