@@ -1,7 +1,9 @@
 import { useEffect } from 'react';
 import { messagesFor, type Messages } from '../../shared/i18n';
 import { noteNameOf } from '../../shared/paths';
+import { listenToShortcuts, runCommand } from './commands';
 import { CloseIcon } from './icons';
+import { Palette } from './Palette';
 import { useAppStore, type Notice } from './store';
 import { VaultView } from './VaultView';
 import { WelcomeView } from './WelcomeView';
@@ -15,7 +17,7 @@ export function App() {
   const connect = useAppStore((state) => state.connect);
   const dismissNotice = useAppStore((state) => state.dismissNotice);
   const dismissError = useAppStore((state) => state.dismissError);
-  const { undoMove } = useAppStore.getState();
+  const palette = useAppStore((state) => state.palette);
   const language = settings?.language;
 
   useEffect(() => {
@@ -23,6 +25,8 @@ export function App() {
   }, [loadSettings]);
 
   useEffect(() => connect(), [connect]);
+
+  useEffect(() => listenToShortcuts(), []);
 
   useEffect(() => {
     if (language) document.documentElement.lang = language;
@@ -53,7 +57,9 @@ export function App() {
             <button
               type="button"
               className="secondary"
-              onClick={() => void undoMove(notice.move.undoId ?? '')}
+              onClick={() => {
+                runCommand('undo-move');
+              }}
             >
               {messages.undo}
             </button>
@@ -72,6 +78,14 @@ export function App() {
         <VaultView vault={vault} messages={messages} />
       ) : (
         <WelcomeView settings={settings} messages={messages} />
+      )}
+      {palette && (
+        <Palette
+          key={palette.mode}
+          mode={palette.mode}
+          target={palette.target}
+          messages={messages}
+        />
       )}
     </div>
   );

@@ -21,6 +21,7 @@ import type {
   Mention,
   MentionRef,
   Mentions,
+  NoteAlias,
   NoteLinks,
   OutgoingLink,
 } from '../../shared/types';
@@ -174,12 +175,8 @@ export function linkMention(
 /** Todo lo que se puede enlazar, escrito de la forma más corta que lleva a ese archivo. */
 export function suggestLinks({ database, resolver }: IndexView, source: string): LinkSuggestion[] {
   const aliases = new Map<string, string[]>();
-  for (const { name, path } of database
-    .prepare<[], { name: string; path: string }>(
-      'SELECT name, path FROM aliases JOIN files ON files.id = file_id',
-    )
-    .all()) {
-    aliases.set(path, [...(aliases.get(path) ?? []), name]);
+  for (const { alias, path } of aliasesOf({ database })) {
+    aliases.set(path, [...(aliases.get(path) ?? []), alias]);
   }
   const paths = database
     .prepare<[], string>('SELECT path FROM files ORDER BY is_note DESC, path')
@@ -196,6 +193,14 @@ export function suggestLinks({ database, resolver }: IndexView, source: string):
         .map((alias) => ({ label: alias, insert: `${insert}|${alias}`, detail: insert })),
     ];
   });
+}
+
+export function aliasesOf({ database }: Pick<IndexView, 'database'>): NoteAlias[] {
+  return database
+    .prepare<[], NoteAlias>(
+      'SELECT name AS alias, path FROM aliases JOIN files ON files.id = file_id ORDER BY path',
+    )
+    .all();
 }
 
 export function partsOf(
@@ -224,12 +229,7 @@ export function planMove({ root, database }: IndexView, from: string, to: string
   const relocate = (path: string): string => relocatePath(path, from, to);
   const resolve = createLinkResolver({
     files: database.prepare<[], string>('SELECT path FROM files').pluck().all().map(relocate),
-    aliases: database
-      .prepare<[], { alias: string; path: string }>(
-        'SELECT name AS alias, path FROM aliases JOIN files ON files.id = file_id',
-      )
-      .all()
-      .map(({ alias, path }) => ({ alias, path: relocate(path) })),
+    aliases: aliasesOf({ database }).map(({ alias, path }) => ({ alias, path: relocate(path) })),
   });
   const links = database
     .prepare<[], LinkTarget & { start: number; path: string; source: string; hash: string }>(

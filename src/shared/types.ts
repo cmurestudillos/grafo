@@ -127,6 +127,29 @@ export interface LinkParts {
   blocks: string[];
 }
 
+export interface NoteAlias {
+  alias: string;
+  path: string;
+}
+
+export interface SearchExcerpt extends Context {
+  line: number;
+}
+
+export interface FoundNote {
+  path: string;
+  /** Vacío si solo coinciden el nombre, la ruta o los tags. */
+  excerpts: SearchExcerpt[];
+  /** Hay más líneas que las que se muestran. */
+  hasMore: boolean;
+}
+
+export interface SearchResults {
+  notes: FoundNote[];
+  /** Hay más notas que las que se muestran. */
+  isTruncated: boolean;
+}
+
 export interface IndexStats {
   notes: number;
   links: number;

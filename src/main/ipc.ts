@@ -33,7 +33,7 @@ import {
 import { listNotes } from './vault/listNotes';
 import { EntryMover, type MoveResult } from './vault/moveEntry';
 import { VaultSession } from './vault/session';
-import { replyToCloseRequest } from './window';
+import { markAsListening, replyToCloseRequest } from './window';
 
 type Handlers = {
   [C in IpcChannel]: (
@@ -93,7 +93,11 @@ export function registerIpc(
     });
 
   const handlers: Handlers = {
-    'settings:get': () => settings.current,
+    'settings:get': (window) => {
+      // Es lo primero que pide la interfaz, a la vez que empieza a escuchar los avisos.
+      markAsListening(window);
+      return settings.current;
+    },
     'settings:set-language': (_window, language) => settings.setLanguage(language),
     'settings:set-editor-mode': (_window, mode) => settings.setEditorMode(mode),
     'settings:set-links-panel': (_window, isOpen) => settings.setLinksPanel(isOpen),
@@ -248,10 +252,16 @@ export function registerIpc(
     },
     'web:load-image': (_window, url) => loadWebImage(url),
     'index:rebuild': () =>
-      session.run(() => {
-        indexer.rebuild();
-        return Promise.resolve(null);
+      session.run(async () => {
+        await indexer.rebuild();
+        return null;
       }),
+    'index:aliases': async () => (await indexer.ask('aliases')) ?? [],
+    'search:notes': async (_window, text) => {
+      const results = await indexer.search(text);
+      if (results === null) throw new GrafoError('index-not-ready');
+      return results;
+    },
     'window:close-reply': (window, saved) => {
       replyToCloseRequest(window, saved);
       return null;

@@ -1,6 +1,7 @@
 import type { Messages } from '../../shared/i18n';
 import { isLanguage } from '../../shared/ipc';
 import type { AppSettings } from '../../shared/types';
+import { runCommand } from './commands';
 import { CloseIcon, FolderIcon, LogoMark, NewVaultIcon } from './icons';
 import { useAppStore } from './store';
 
@@ -11,7 +12,7 @@ interface Props {
 
 export function WelcomeView({ settings, messages }: Props) {
   const busy = useAppStore((state) => state.busy);
-  const { pickVault, createVault, openRecent, forgetRecent, setLanguage } = useAppStore.getState();
+  const { openRecent, forgetRecent, setLanguage } = useAppStore.getState();
 
   return (
     <main className="welcome" aria-busy={busy}>
@@ -22,14 +23,26 @@ export function WelcomeView({ settings, messages }: Props) {
       </header>
 
       <section className="actions">
-        <button type="button" disabled={busy} onClick={() => void pickVault()}>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => {
+            runCommand('open-vault');
+          }}
+        >
           <FolderIcon />
           <span>
             <strong>{messages.openVault}</strong>
             <small>{messages.openVaultHint}</small>
           </span>
         </button>
-        <button type="button" disabled={busy} onClick={() => void createVault()}>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => {
+            runCommand('create-vault');
+          }}
+        >
           <NewVaultIcon />
           <span>
             <strong>{messages.createVault}</strong>

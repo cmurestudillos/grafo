@@ -54,6 +54,7 @@ function dump(target = file): unknown {
     aliases: from('aliases', 'name'),
     headings: from('headings', 'level, text, line'),
     blocks: from('blocks', 'name, line'),
+    text: from('note_text', 'name, body', 'note_text.rowid'),
   };
 }
 

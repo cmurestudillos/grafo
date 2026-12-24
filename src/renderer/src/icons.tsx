@@ -68,6 +68,23 @@ export function RebuildIcon() {
   );
 }
 
+export function SearchIcon() {
+  return (
+    <Icon>
+      <circle cx="10.5" cy="10.5" r="6" />
+      <path d="m15 15 5 5" />
+    </Icon>
+  );
+}
+
+export function FilesIcon() {
+  return (
+    <Icon>
+      <path d="M5 5.5h14M8.5 12H19M8.5 18.5H19M5 5.5v13" />
+    </Icon>
+  );
+}
+
 export function LinksIcon() {
   return (
     <Icon>

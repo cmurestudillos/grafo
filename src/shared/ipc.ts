@@ -14,11 +14,13 @@ import {
   type LinkSuggestion,
   type MentionRef,
   type Mentions,
+  type NoteAlias,
   type NoteContent,
   type NoteLinks,
   type NoteListing,
   type OpenedVault,
   type SaveResult,
+  type SearchResults,
   type VaultChange,
 } from './types';
 
@@ -75,6 +77,9 @@ export interface IpcContract {
   'web:load-image': { args: [url: string]; result: string };
   /** Borra el índice y lo vuelve a crear. El avance llega con `index:status`. */
   'index:rebuild': { args: []; result: null };
+  'index:aliases': { args: []; result: NoteAlias[] };
+  /** La sintaxis está en `search/query.ts`. Empezar una búsqueda abandona la anterior. */
+  'search:notes': { args: [text: string]; result: SearchResults };
   /** Respuesta a `window:close-request`: si ya no queda nada sin guardar. */
   'window:close-reply': { args: [saved: boolean]; result: null };
 }
@@ -199,6 +204,8 @@ const ARGUMENT_GUARDS: { [C in IpcChannel]: Guards<IpcArgs<C>> } = {
   'web:open': [isOpenableUrl],
   'web:load-image': [isWebUrl],
   'index:rebuild': [],
+  'index:aliases': [],
+  'search:notes': [isText],
   'window:close-reply': [isBoolean],
 };
 

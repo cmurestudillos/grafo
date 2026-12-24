@@ -7,7 +7,13 @@ import type { IpcEventName } from '../shared/ipc';
 const CLOSE_REPLY_TIMEOUT_MS = 5_000;
 
 const closeReplies = new WeakMap<BrowserWindow, (saved: boolean) => void>();
+/** Ventanas cuya interfaz ya escucha. Antes de eso no puede haber nada sin guardar. */
+const listening = new WeakSet<BrowserWindow>();
 let quitting = false;
+
+export function markAsListening(window: BrowserWindow): void {
+  listening.add(window);
+}
 
 export function replyToCloseRequest(window: BrowserWindow, saved: boolean): void {
   closeReplies.get(window)?.(saved);
@@ -80,7 +86,7 @@ function saveBeforeClosing(window: BrowserWindow, messages: () => Messages): voi
 
   let closing = false;
   window.on('close', (event) => {
-    if (window.webContents.isCrashed()) return;
+    if (window.webContents.isCrashed() || !listening.has(window)) return;
     event.preventDefault();
     if (closing) return;
     closing = true;

@@ -232,3 +232,23 @@ Acordadas en la fase 5, el 2026-12-24:
 - **Autocompletado de un alias:** escribe `[[Nota|alias]]`, que también entiende Obsidian.
 - **`@codemirror/autocomplete`:** dependencia directa añadida. Ya la traía
   `@codemirror/lang-markdown`.
+
+Acordadas en la fase 6, el 2026-12-24:
+
+- **Motor de búsqueda:** FTS5 de SQLite, dentro del índice, en lugar de FlexSearch o MiniSearch.
+  Motivo: elección del usuario; no añade dependencias, se actualiza nota a nota y no se rehace al
+  arrancar. A cambio, el índice guarda una copia del texto en los datos de la aplicación.
+- **Palabras sueltas:** encuentran el principio de una palabra, en el texto o en el nombre de la
+  nota. Motivo: elección del usuario. Para buscar en mitad de una palabra hay una regex.
+- **Consulta:** todo debe cumplirse; `OR` separa alternativas y `-` excluye. No hay paréntesis salvo
+  en `line:(…)`. No distingue mayúsculas ni tildes; las regex solo ignoran las mayúsculas.
+- **Hilo propio para buscar:** cada búsqueda abandona la anterior y se corta a los 5 s. Motivo: una
+  regex puede no acabar nunca, y no debe parar la ventana ni el índice.
+- **Límites:** 100 notas y 5 líneas por nota. Primero, las que coinciden en el nombre.
+- **Comandos:** `commands.ts` reúne las acciones; botones, menús y atajos pasan por él. Quedan fuera
+  las respuestas a un aviso concreto, como resolver un conflicto.
+- **Atajos:** Ctrl/Cmd con O (ir a una nota), P (acciones), Mayús+F (buscar), N (nota nueva) y S
+  (guardar). Serán configurables en la fase 11.
+- **Notas recientes:** solo las de la sesión en curso.
+- **Cierre al arrancar:** si la interfaz todavía no escucha, la ventana se cierra sin preguntar.
+  Motivo: aparecía un aviso falso de cambios sin guardar.

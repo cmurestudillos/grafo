@@ -33,7 +33,12 @@ export type Jump = Subpath | { line: number };
 
 const MAX_ATTACHMENT_BYTES = 100 * 1024 * 1024;
 
-interface AppState {
+/** Lo que se elige en la ventana de búsqueda rápida. */
+export type PaletteMode = 'notes' | 'commands' | 'move' | 'attachments';
+
+const MAX_RECENT_NOTES = 20;
+
+export interface AppState {
   /** `null` hasta que main responde con las preferencias. */
   settings: AppSettings | null;
   vault: OpenedVault | null;
@@ -48,9 +53,19 @@ interface AppState {
   noteId: number;
   /** Parte de la nota abierta a la que hay que ir. Cada petición es un objeto distinto. */
   jump: Jump | null;
+  /** El editor debe tomar el foco en cuanto muestre la nota. */
+  focusRequested: boolean;
   expanded: ReadonlySet<string>;
   /** Elemento cuyo nombre se está editando. `isNew` si se acaba de crear. */
   renaming: { path: string; isNew: boolean } | null;
+  /** Ventana de búsqueda rápida. `target` es lo que se va a mover, si se está moviendo algo. */
+  palette: { mode: PaletteMode; target: string | null } | null;
+  sidebar: 'files' | 'search';
+  searchText: string;
+  /** Cambia cada vez que se pide buscar: el campo debe recibir el foco. */
+  searchRequest: number;
+  /** Notas abiertas en esta sesión, la última primero. */
+  recentNotes: readonly string[];
   loadSettings: () => Promise<void>;
   setLanguage: (language: Language) => Promise<void>;
   setEditorMode: (mode: EditorMode) => Promise<void>;
@@ -62,6 +77,16 @@ interface AppState {
   rebuildIndex: () => Promise<void>;
   openNote: (path: string) => Promise<void>;
   editNote: (snapshot: () => string) => void;
+  /** Crea una nota con esa ruta desde la raíz, sin `.md`, y la abre. Si ya existe, solo la abre. */
+  createNote: (name: string) => Promise<void>;
+  /** Pone el cursor en la nota abierta. */
+  focusNote: () => void;
+  noteFocused: () => void;
+  openPalette: (mode: PaletteMode, target?: string) => void;
+  closePalette: () => void;
+  showFiles: () => void;
+  showSearch: () => void;
+  setSearchText: (text: string) => void;
   openNoteAt: (path: string, line: number) => Promise<void>;
   setLinksPanel: (isOpen: boolean) => Promise<void>;
   /** Enlaza una mención a `path`. Devuelve si se ha podido. */
@@ -145,6 +170,9 @@ export const useAppStore = create<AppState>()((set, get) => {
         notice: null,
         expanded: new Set([...state.expanded].map((path) => relocatePath(path, from, change.path))),
       }));
+      set((state) => ({
+        recentNotes: state.recentNotes.map((path) => relocatePath(path, from, change.path)),
+      }));
       return change.path;
     };
 
@@ -179,8 +207,14 @@ export const useAppStore = create<AppState>()((set, get) => {
     note: null,
     noteId: 0,
     jump: null,
+    focusRequested: false,
     expanded: new Set(),
     renaming: null,
+    palette: null,
+    sidebar: 'files',
+    searchText: '',
+    searchRequest: 0,
+    recentNotes: [],
     loadSettings: async () => {
       const settings = await call('settings:get');
       if (settings) set({ settings });
@@ -214,6 +248,10 @@ export const useAppStore = create<AppState>()((set, get) => {
         note: null,
         expanded: new Set(),
         renaming: null,
+        palette: null,
+        sidebar: 'files',
+        searchText: '',
+        recentNotes: [],
       });
     },
     rebuildIndex: async () => {
@@ -255,7 +293,15 @@ export const useAppStore = create<AppState>()((set, get) => {
         },
       );
       session = opened;
-      set({ note: opened.state, noteId: request, jump: null });
+      set(({ recentNotes }) => ({
+        note: opened.state,
+        noteId: request,
+        jump: null,
+        recentNotes: [path, ...recentNotes.filter((recent) => recent !== path)].slice(
+          0,
+          MAX_RECENT_NOTES,
+        ),
+      }));
     },
     editNote: (snapshot) => {
       session?.edit(snapshot);
@@ -281,6 +327,36 @@ export const useAppStore = create<AppState>()((set, get) => {
       } else {
         await call('entry:reveal', path);
       }
+    },
+    createNote: async (name) => {
+      const link = { kind: 'wikilink', target: `/${name}` } as const;
+      const change = await call('link:create', '/', link);
+      if (!change) return;
+      applyListing(change.listing);
+      expand(parentOf(change.path));
+      await get().openNote(change.path);
+    },
+    focusNote: () => {
+      // Si mientras tanto se ha abierto la paleta, lo que se escribe es para ella.
+      set(({ note, palette }) => ({ focusRequested: note !== null && palette === null }));
+    },
+    noteFocused: () => {
+      set({ focusRequested: false });
+    },
+    openPalette: (mode, target) => {
+      set({ palette: { mode, target: target ?? null } });
+    },
+    closePalette: () => {
+      set({ palette: null });
+    },
+    showFiles: () => {
+      set({ sidebar: 'files' });
+    },
+    showSearch: () => {
+      set(({ searchRequest }) => ({ sidebar: 'search', searchRequest: searchRequest + 1 }));
+    },
+    setSearchText: (searchText) => {
+      set({ searchText });
     },
     openNoteAt: async (path, line) => {
       await get().openNote(path);
@@ -329,11 +405,13 @@ export const useAppStore = create<AppState>()((set, get) => {
       if (!change) return;
       applyListing(change.listing);
       expand(folder);
-      set({ renaming: { path: change.path, isNew: true } });
+      set({ sidebar: 'files', renaming: { path: change.path, isNew: true } });
       if (kind === 'note') await get().openNote(change.path);
     },
     startRenaming: (path) => {
-      set({ renaming: { path, isNew: false } });
+      // El nombre se escribe en su fila del árbol, que tiene que estar a la vista.
+      expand(parentOf(path));
+      set({ sidebar: 'files', renaming: { path, isNew: false } });
     },
     cancelRenaming: () => {
       set({ renaming: null });

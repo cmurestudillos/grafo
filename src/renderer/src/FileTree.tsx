@@ -4,6 +4,7 @@ import type { Messages } from '../../shared/i18n';
 import { isInside, parentOf } from '../../shared/paths';
 import { indexTree, visibleRows, type TreeRow } from '../../shared/tree';
 import type { NoteListing } from '../../shared/types';
+import { labelOf, runCommand, type CommandId } from './commands';
 import { ContextMenu, type MenuItem } from './ContextMenu';
 import { ChevronIcon } from './icons';
 import { useAppStore } from './store';
@@ -47,7 +48,7 @@ export function FileTree({ listing, messages }: Props) {
 
   const container = useRef<HTMLDivElement>(null);
   const [viewport, setViewport] = useState({ top: 0, height: 0 });
-  const [activePath, setActivePath] = useState<string | null>(null);
+  const [activePath, setActivePath] = useState<string | null>(openPath ?? null);
   const [menu, setMenu] = useState<OpenMenu | null>(null);
   const dragged = useRef<string | null>(null);
   const [dropFolder, setDropFolder] = useState<string | null>(null);
@@ -73,6 +74,13 @@ export function FileTree({ listing, messages }: Props) {
       element.scrollTop = top + ROW_HEIGHT - element.clientHeight;
     }
   };
+
+  // Al volver de la búsqueda, el árbol empieza de nuevo: se va a la nota abierta.
+  useEffect(() => {
+    reveal(rows.findIndex((row) => row.path === openPath));
+    // Solo al montarlo.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Al crear algo fuera de la vista, su fila no existe en el DOM hasta desplazarse a ella.
   const renamingPath = renaming?.path;
@@ -141,15 +149,15 @@ export function FileTree({ listing, messages }: Props) {
         if (activeRow) activate(activeRow);
         break;
       case 'F2':
-        if (activeRow) actions.startRenaming(activeRow.path);
+        if (activeRow) runCommand('rename-entry', activeRow);
         break;
       case 'Backspace':
         // Los teclados de Mac no tienen Supr: allí se borra con ⌘⌫, como en el Finder.
         if (!event.metaKey) return;
-        if (activeRow) void actions.trashEntry(activeRow.path);
+        if (activeRow) runCommand('trash-entry', activeRow);
         break;
       case 'Delete':
-        if (activeRow) void actions.trashEntry(activeRow.path);
+        if (activeRow) runCommand('trash-entry', activeRow);
         break;
       default:
         return;
@@ -170,29 +178,16 @@ export function FileTree({ listing, messages }: Props) {
   };
 
   const menuItems = ({ row }: OpenMenu): MenuItem[] => {
-    const folder = folderOf(row);
-    const items: MenuItem[] = [
-      { label: messages.newNote, run: () => void actions.createEntry('note', folder) },
-      { label: messages.newFolder, run: () => void actions.createEntry('folder', folder) },
-    ];
-    if (row?.kind !== 'note') {
-      items.push({
-        label: messages.useForAttachments,
-        run: () => void actions.setAttachmentFolder(folder),
-      });
-    }
-    if (row) {
-      items.push(
-        {
-          label: messages.rename,
-          run: () => {
-            actions.startRenaming(row.path);
-          },
-        },
-        { label: messages.moveToTrash, run: () => void actions.trashEntry(row.path) },
-      );
-    }
-    return items;
+    const ids: CommandId[] = ['new-note', 'new-folder'];
+    if (row?.kind !== 'note') ids.push('set-attachments');
+    if (row) ids.push('rename-entry', 'move-entry', 'trash-entry');
+    const target = row ?? { kind: 'folder', path: '' };
+    return ids.map((id) => ({
+      label: labelOf(id, messages),
+      run: () => {
+        runCommand(id, target);
+      },
+    }));
   };
 
   const onDragOver = (event: DragEvent, row: TreeRow | null): void => {

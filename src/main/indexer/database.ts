@@ -3,7 +3,7 @@ import { dirname } from 'node:path';
 import Database from 'better-sqlite3';
 
 /** Al cambiar el esquema o el parser hay que subirla: el índice se regenera solo. */
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 
 const SCHEMA = `
   CREATE TABLE files (
@@ -64,6 +64,14 @@ const SCHEMA = `
   ) STRICT;
   CREATE INDEX blocks_file ON blocks (file_id);
 
+  -- rowid es el identificador del archivo.
+  CREATE VIRTUAL TABLE note_text USING fts5 (
+    name, body, tokenize = 'unicode61 remove_diacritics 2'
+  );
+  CREATE TRIGGER files_deleted AFTER DELETE ON files BEGIN
+    DELETE FROM note_text WHERE rowid = old.id;
+  END;
+
   PRAGMA user_version = ${SCHEMA_VERSION};
 `;
 
@@ -82,6 +90,19 @@ export function openDatabase(file: string): Database.Database {
     database.close();
     throw error;
   }
+}
+
+/** `null` si todavía no hay índice o es de otra versión. */
+export function openForReading(file: string): Database.Database | null {
+  let database: Database.Database;
+  try {
+    database = new Database(file, { readonly: true });
+  } catch {
+    return null;
+  }
+  if (database.pragma('user_version', { simple: true }) === SCHEMA_VERSION) return database;
+  database.close();
+  return null;
 }
 
 export function deleteDatabase(file: string): void {

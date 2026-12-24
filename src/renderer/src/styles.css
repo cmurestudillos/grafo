@@ -1054,3 +1054,154 @@ summary.callout-title {
 .editor .cm-completionDetail {
   color: var(--ink-muted);
 }
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  padding: 12vh 16px 16px;
+  background: rgb(0 0 0 / 25%);
+}
+
+.palette {
+  display: flex;
+  flex-direction: column;
+  max-width: 560px;
+  max-height: 60vh;
+  margin: 0 auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper-raised);
+  box-shadow: 0 8px 32px rgb(0 0 0 / 25%);
+}
+
+.palette input {
+  padding: 12px 16px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  outline: none;
+  background: none;
+  color: inherit;
+  font: 16px/1.5 var(--font-ui);
+}
+
+.palette ul {
+  overflow: auto;
+  padding: 6px;
+}
+
+.palette li {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  padding: 6px 10px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.palette li[aria-selected='true'] {
+  background: var(--line);
+}
+
+.palette li > span {
+  flex: none;
+  overflow: hidden;
+  max-width: 70%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.palette li > small {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.palette mark {
+  background: none;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.palette kbd {
+  color: var(--ink-muted);
+  font: 12px var(--font-ui);
+}
+
+.palette > p {
+  padding: 12px 16px;
+}
+
+.search {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.search input {
+  margin: 0 14px 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--paper-raised);
+  color: inherit;
+  font: inherit;
+}
+
+.search > div {
+  flex: 1;
+  overflow: auto;
+  padding: 0 14px 14px;
+}
+
+.search > p {
+  padding: 0 14px 6px;
+}
+
+.search li {
+  margin-bottom: 10px;
+}
+
+.search .found {
+  width: 100%;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  font-weight: 600;
+  text-align: left;
+}
+
+.search .found:hover {
+  color: var(--accent);
+}
+
+.search .context {
+  margin-bottom: 4px;
+}
+
+.search dl {
+  margin: 0;
+}
+
+.search dt {
+  margin-top: 8px;
+}
+
+.search dt button {
+  padding: 1px 6px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--paper-raised);
+  font:
+    12px ui-monospace,
+    Menlo,
+    Consolas,
+    monospace;
+}
+
+.search dd {
+  margin: 0;
+  color: var(--ink-muted);
+}

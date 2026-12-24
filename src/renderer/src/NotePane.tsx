@@ -1,6 +1,7 @@
 import type { Messages } from '../../shared/i18n';
 import { noteNameOf } from '../../shared/paths';
 import { EDITOR_MODES } from '../../shared/types';
+import { runCommand } from './commands';
 import { LinksIcon } from './icons';
 import { Editor } from './Editor';
 import type { NoteState } from './noteSession';
@@ -15,7 +16,7 @@ export function NotePane({ note, messages }: Props) {
   const mode = useAppStore((state) => state.settings?.editorMode ?? 'live');
   const jump = useAppStore((state) => state.jump);
   const isPanelOpen = useAppStore((state) => state.settings?.linksPanel ?? false);
-  const { editNote, setEditorMode, setLinksPanel } = useAppStore.getState();
+  const { editNote } = useAppStore.getState();
   const name = noteNameOf(note.path);
 
   return (
@@ -29,7 +30,9 @@ export function NotePane({ note, messages }: Props) {
               key={option}
               type="button"
               aria-pressed={option === mode}
-              onClick={() => void setEditorMode(option)}
+              onClick={() => {
+                runCommand(`mode-${option}`);
+              }}
             >
               {messages.editorModes[option]}
             </button>
@@ -41,7 +44,9 @@ export function NotePane({ note, messages }: Props) {
           aria-label={messages.linksPanel}
           title={messages.linksPanel}
           aria-pressed={isPanelOpen}
-          onClick={() => void setLinksPanel(!isPanelOpen)}
+          onClick={() => {
+            runCommand('toggle-links');
+          }}
         >
           <LinksIcon />
         </button>

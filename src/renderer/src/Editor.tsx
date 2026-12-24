@@ -262,6 +262,14 @@ export function Editor({
     topLine.current = line.number;
   }, [jump]);
 
+  const focusRequested = useAppStore((state) => state.focusRequested);
+  useEffect(() => {
+    if (!focusRequested) return;
+    if (reading.current) reading.current.focus({ preventScroll: true });
+    else view.current?.focus();
+    useAppStore.getState().noteFocused();
+  }, [focusRequested]);
+
   const onToggleTask = useCallback((line: number) => {
     if (view.current) toggleTask(view.current, line);
   }, []);

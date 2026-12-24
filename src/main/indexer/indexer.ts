@@ -9,9 +9,12 @@ import type {
   LinkSuggestion,
   MentionRef,
   Mentions,
+  NoteAlias,
   NoteLinks,
+  SearchResults,
 } from '../../shared/types';
 import type { MovePlan } from './linkQueries';
+import { Searcher } from './searcher';
 import createWorker from './worker?nodeWorker';
 
 export interface IndexWorkerData {
@@ -28,6 +31,7 @@ export interface IndexQueries {
   linksOf: { args: [path: string]; result: NoteLinks };
   mentionsOf: { args: [path: string]; result: Mentions };
   linkMention: { args: [path: string, mention: MentionRef]; result: string | null };
+  aliases: { args: []; result: NoteAlias[] };
   suggest: { args: [source: string]; result: LinkSuggestion[] };
   partsOf: { args: [source: string, target: string]; result: LinkParts };
   /** También espera a que el índice esté al día. */
@@ -57,6 +61,7 @@ export class Indexer {
   readonly #onStatus: (status: IndexStatus) => void;
   #root: string | null = null;
   #worker: Worker | null = null;
+  readonly #searcher = new Searcher();
   #lastQuery = 0;
   readonly #waiting = new Map<number, (value: unknown) => void>();
 
@@ -89,7 +94,15 @@ export class Indexer {
     return value as IndexQueries[Q]['result'] | null;
   }
 
-  rebuild(): void {
+  /** `null` si el índice no está disponible o si ha empezado otra búsqueda. */
+  async search(text: string): Promise<SearchResults | null> {
+    if (this.#root === null) return null;
+    return this.#searcher.search(join(this.#folder, indexName(this.#root)), text);
+  }
+
+  async rebuild(): Promise<void> {
+    // Una búsqueda en marcha impediría borrar el archivo en Windows.
+    await this.#searcher.stop();
     // Si el hilo se cayó, regenerar es la forma de recuperarlo.
     if (this.#worker === null && this.#root !== null) this.#start(this.#root);
     this.#send({ type: 'rebuild' });
@@ -100,6 +113,7 @@ export class Indexer {
     this.#root = null;
     this.#worker = null;
     this.#abandonQueries();
+    await this.#searcher.stop();
     if (!worker) return;
     const exited = new Promise((resolve) => worker.once('exit', resolve));
     worker.postMessage({ type: 'close' } satisfies IndexRequest);

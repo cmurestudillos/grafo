@@ -52,10 +52,8 @@ Terminada cuando: renombrar una nota no deja enlaces rotos y se puede deshacer.
 
 ## Fase 6. Navegación y búsqueda
 
-- [ ] Quick switcher y paleta de comandos
-- [ ] Búsqueda global con operadores, regex y frases exactas
-
-Decisiones pendientes: FlexSearch, MiniSearch o FTS5 de SQLite.
+- [x] Quick switcher y paleta de comandos
+- [x] Búsqueda global con operadores, regex y frases exactas
 
 Terminada cuando: todas las acciones son comandos y la búsqueda cubre los operadores.
 

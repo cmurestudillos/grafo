@@ -1,9 +1,12 @@
 import type { Messages } from '../../shared/i18n';
 import type { IndexStatus, OpenedVault } from '../../shared/types';
 import { FileTree } from './FileTree';
-import { NewFolderIcon, NewNoteIcon, RebuildIcon } from './icons';
+import { runCommand } from './commands';
+import { CommandButton } from './CommandButton';
+import { FilesIcon, NewFolderIcon, NewNoteIcon, RebuildIcon, SearchIcon } from './icons';
 import { LinksPanel } from './LinksPanel';
 import { NotePane } from './NotePane';
+import { SearchPanel } from './SearchPanel';
 import { useAppStore } from './store';
 
 interface Props {
@@ -16,55 +19,57 @@ export function VaultView({ vault, messages }: Props) {
   const noteId = useAppStore((state) => state.noteId);
   const indexStatus = useAppStore((state) => state.indexStatus);
   const isPanelOpen = useAppStore((state) => state.settings?.linksPanel ?? false);
-  const { closeVault, createEntry, rebuildIndex } = useAppStore.getState();
+  const sidebar = useAppStore((state) => state.sidebar);
 
   return (
     <main className={note && isPanelOpen ? 'vault with-links' : 'vault'}>
       <aside className="sidebar">
         <header>
           <h1 title={vault.path}>{vault.name}</h1>
-          <button
-            type="button"
-            className="icon-button"
-            aria-label={messages.newNote}
-            title={messages.newNote}
-            onClick={() => void createEntry('note', '')}
-          >
+          <CommandButton id="new-note" messages={messages}>
             <NewNoteIcon />
-          </button>
-          <button
-            type="button"
-            className="icon-button"
-            aria-label={messages.newFolder}
-            title={messages.newFolder}
-            onClick={() => void createEntry('folder', '')}
-          >
+          </CommandButton>
+          <CommandButton id="new-folder" messages={messages}>
             <NewFolderIcon />
-          </button>
+          </CommandButton>
+          {sidebar === 'files' ? (
+            <CommandButton id="search" messages={messages}>
+              <SearchIcon />
+            </CommandButton>
+          ) : (
+            <CommandButton id="show-files" messages={messages}>
+              <FilesIcon />
+            </CommandButton>
+          )}
         </header>
         {vault.unreadableFolders.length > 0 && (
           <p className="warning" title={vault.unreadableFolders.join('\n')}>
             {messages.unreadableFolders(vault.unreadableFolders.length)}
           </p>
         )}
-        {vault.notes.length === 0 && <p className="muted empty">{messages.emptyVault}</p>}
-        <FileTree listing={vault} messages={messages} />
+        {sidebar === 'search' ? (
+          <SearchPanel messages={messages} />
+        ) : (
+          <>
+            {vault.notes.length === 0 && <p className="muted empty">{messages.emptyVault}</p>}
+            <FileTree listing={vault} messages={messages} />
+          </>
+        )}
         <div className="index-status">
           <small>{indexStatus && indexText(indexStatus, messages)}</small>
-          <button
-            type="button"
-            className="icon-button"
-            aria-label={messages.rebuildIndex}
-            title={messages.rebuildIndex}
-            disabled={indexStatus?.state === 'indexing'}
-            onClick={() => void rebuildIndex()}
-          >
+          <CommandButton id="rebuild-index" messages={messages}>
             <RebuildIcon />
-          </button>
+          </CommandButton>
         </div>
         <footer>
           <small>{messages.noteCount(vault.notes.length)}</small>
-          <button type="button" className="secondary" onClick={() => void closeVault()}>
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => {
+              runCommand('close-vault');
+            }}
+          >
             {messages.closeVault}
           </button>
         </footer>

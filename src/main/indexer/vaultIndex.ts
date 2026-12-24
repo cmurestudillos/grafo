@@ -4,8 +4,8 @@ import { join } from 'node:path';
 import { setImmediate } from 'node:timers/promises';
 import type Database from 'better-sqlite3';
 import { createLinkResolver, type LinkResolver, type LinkTarget } from '../../shared/links';
-import { parseNote, type ParsedNote } from '../../shared/parser';
-import { foldCase } from '../../shared/paths';
+import { parseNote } from '../../shared/parser';
+import { foldCase, noteNameOf } from '../../shared/paths';
 import type { IndexStats } from '../../shared/types';
 import { deleteDatabase, openDatabase } from './database';
 import type { IndexView } from './linkQueries';
@@ -184,12 +184,18 @@ export class VaultIndex {
       .run(stamp?.size ?? -1, stamp?.mtime ?? 0, stamp?.ctime ?? 0, hash, row.id);
     if (hash !== null && hash === row.hash) return null;
 
-    this.#store(row.id, bytes === null ? null : parseBytes(bytes));
+    this.#store(row.id, path, bytes === null ? null : decode(bytes));
     return row.id;
   }
 
-  #store(id: number, note: ParsedNote | null): void {
+  /** `text` es `null` si no se puede leer: la nota existe y se puede enlazar. */
+  #store(id: number, path: string, text: string | null): void {
     const database = this.#database;
+    const note = text === null ? null : parseNote(text);
+    database.prepare('DELETE FROM note_text WHERE rowid = ?').run(id);
+    database
+      .prepare('INSERT INTO note_text (rowid, name, body) VALUES (?, ?, ?)')
+      .run(id, noteNameOf(path), text ?? '');
     const aliasesBefore = database
       .prepare<[number], string>('SELECT name FROM aliases WHERE file_id = ? ORDER BY rowid')
       .pluck()
@@ -255,15 +261,13 @@ export class VaultIndex {
   }
 }
 
-/** `null` si no es texto UTF-8: la nota existe y se puede enlazar, pero no se lee. */
-function parseBytes(bytes: Buffer): ParsedNote | null {
-  let text: string;
+/** `null` si no es texto UTF-8. */
+function decode(bytes: Buffer): string | null {
   try {
-    text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
   } catch {
     return null;
   }
-  return parseNote(text);
 }
 
 function isSameStamp(a: FileStamp, b: FileStamp): boolean {

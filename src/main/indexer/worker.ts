@@ -3,7 +3,15 @@ import { parentPort, workerData } from 'node:worker_threads';
 import type { IndexStatus } from '../../shared/types';
 import { isDamaged } from './database';
 import type { IndexMessage, IndexQuery, IndexRequest, IndexWorkerData } from './indexer';
-import { linkMention, linksOf, mentionsOf, partsOf, planMove, suggestLinks } from './linkQueries';
+import {
+  aliasesOf,
+  linkMention,
+  linksOf,
+  mentionsOf,
+  partsOf,
+  planMove,
+  suggestLinks,
+} from './linkQueries';
 import { VaultIndex, type SyncOptions } from './vaultIndex';
 
 if (!parentPort) throw new Error('Este archivo solo funciona como worker');
@@ -104,6 +112,8 @@ function evaluate(query: IndexQuery, source: VaultIndex): unknown {
       return mentionsOf(source.view(), ...query.args, () => closing || mentionsQuery !== query.id);
     case 'linkMention':
       return linkMention(source.view(), ...query.args);
+    case 'aliases':
+      return aliasesOf(source.view());
     case 'suggest':
       return suggestLinks(source.view(), ...query.args);
     case 'partsOf':

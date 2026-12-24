@@ -16,6 +16,7 @@ export const ERROR_CODES = [
   'attachment-too-large',
   'image-not-loaded',
   'index-not-ready',
+  'search-too-slow',
   'mention-changed',
   'undo-unavailable',
   'unexpected',
