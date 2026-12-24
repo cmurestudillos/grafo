@@ -18,12 +18,16 @@ import {
 } from '@codemirror/view';
 import { EXTERNAL_URL, decodeUrl } from '../../../shared/parser';
 import { parseLinkText, splitSubpath } from '../../../shared/parser/linkText';
-import { useAppStore } from '../store';
+import type { LinkTarget } from '../../../shared/links';
+import { LinkWatcher } from '../markdown/links';
+import { useAppStore, type Subpath } from '../store';
 import { MarkdownWidget, MarkWidget, notePath, TaskWidget } from './widgets';
 
 type SyntaxNode = ReturnType<typeof syntaxTree>['topNode'];
 
 const setFocused = StateEffect.define<boolean>();
+/** El índice ha contestado: puede haber enlaces rotos o que ya no lo están. */
+const linksChecked = StateEffect.define();
 
 /** Sin el foco en la nota no hay cursor, así que no se muestra ninguna sintaxis. */
 const focused = StateField.define<boolean>({
@@ -125,6 +129,7 @@ const lineClass = (name: string): Decoration => Decoration.line({ class: name })
 export function decorateInline(
   state: EditorState,
   visible: readonly { from: number; to: number }[],
+  isBroken: (link: LinkTarget) => boolean = () => false,
 ): Range<Decoration>[] {
   const ranges: Range<Decoration>[] = [];
   const { doc } = state;
@@ -157,7 +162,9 @@ export function decorateInline(
   const link = (from: number, to: number, target: string): void => {
     if (from >= to) return;
     const attributes = { 'data-live-link': target };
-    ranges.push(Decoration.mark({ class: 'live-link', attributes }).range(from, to));
+    const internal = internalLinkOf(target);
+    const name = internal && isBroken(internal) ? 'live-link broken' : 'live-link';
+    ranges.push(Decoration.mark({ class: name, attributes }).range(from, to));
   };
 
   /** Devuelve `false` si no hay que mirar dentro. */
@@ -299,8 +306,12 @@ export function decorateInline(
 const inline = ViewPlugin.fromClass(
   class {
     decorations: DecorationSet;
+    readonly #links: LinkWatcher;
 
     constructor(view: EditorView) {
+      this.#links = new LinkWatcher(() => {
+        view.dispatch({ effects: linksChecked.of(null) });
+      });
       this.decorations = this.#build(view);
     }
 
@@ -311,11 +322,13 @@ const inline = ViewPlugin.fromClass(
       docChanged,
       viewportChanged,
       selectionSet,
+      transactions,
     }: ViewUpdate): void {
       if (
         docChanged ||
         viewportChanged ||
         selectionSet ||
+        transactions.some(({ effects }) => effects.some((effect) => effect.is(linksChecked))) ||
         syntaxTree(state) !== syntaxTree(startState) ||
         state.field(focused) !== startState.field(focused, false) ||
         state.facet(notePath) !== startState.facet(notePath)
@@ -325,7 +338,13 @@ const inline = ViewPlugin.fromClass(
     }
 
     #build({ state, visibleRanges }: EditorView): DecorationSet {
-      return Decoration.set(decorateInline(state, visibleRanges), true);
+      const path = state.facet(notePath);
+      const isBroken = (link: LinkTarget): boolean => this.#links.isBroken(path, link);
+      return Decoration.set(decorateInline(state, visibleRanges, isBroken), true);
+    }
+
+    destroy(): void {
+      this.#links.destroy();
     }
   },
   { decorations: (plugin) => plugin.decorations },
@@ -345,13 +364,19 @@ const linkClicks = EditorView.domEventHandlers({
 
 function openTarget(path: string, target: string): void {
   const { followLink, openWeb } = useAppStore.getState();
-  if (target.startsWith('[[')) {
-    void followLink(path, { kind: 'wikilink', ...parseLinkText(target.slice(2, -2)) });
-    return;
+  const link = internalLinkOf(target);
+  if (link) void followLink(path, link);
+  else void openWeb(target.replace(/^<|>$/g, ''));
+}
+
+/** `null` si lleva fuera de la bóveda. */
+function internalLinkOf(written: string): (LinkTarget & Subpath) | null {
+  if (written.startsWith('[[')) {
+    return { kind: 'wikilink', ...parseLinkText(written.slice(2, -2)) };
   }
-  const url = target.replace(/^<|>$/g, '');
-  if (EXTERNAL_URL.test(url)) void openWeb(url);
-  else void followLink(path, { kind: 'markdown', ...splitSubpath(decodeUrl(url)) });
+  const url = written.replace(/^<|>$/g, '');
+  if (EXTERNAL_URL.test(url)) return null;
+  return { kind: 'markdown', ...splitSubpath(decodeUrl(url)) };
 }
 
 /** Al moverse con las flechas, entra en los bloques formateados en vez de saltarlos. */

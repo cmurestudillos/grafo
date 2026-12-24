@@ -14,15 +14,28 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   createEntry,
-  moveEntry,
+  createNoteAt,
+  movedPath,
   readAttachment,
   readNote,
-  renameEntry,
+  relocateEntry,
+  renamedPath,
   resolveEntry,
   saveAttachment,
   saveCopy,
   saveNote,
 } from './files';
+
+const renameEntry = async (from: string, path: string, name: string): Promise<string> => {
+  const to = await renamedPath(from, path, name);
+  await relocateEntry(from, path, to);
+  return to;
+};
+const moveEntry = async (from: string, path: string, folder: string): Promise<string> => {
+  const to = await movedPath(from, path, folder);
+  await relocateEntry(from, path, to);
+  return to;
+};
 
 let base: string;
 let root: string;
@@ -216,5 +229,18 @@ describe('adjuntos', () => {
     await writeFile(join(base, 'fuera.png'), 'x');
     await symlink(join(base, 'fuera.png'), join(root, 'enlace.png'));
     await expect(readAttachment(root, 'enlace.png')).rejects.toThrow('invalid-request');
+  });
+});
+
+describe('createNoteAt', () => {
+  it('crea las carpetas que faltan y no sobrescribe', async () => {
+    await createNoteAt(root, 'nueva/sub/Idea.md');
+    expect(await readFile(join(root, 'nueva/sub/Idea.md'), 'utf8')).toBe('');
+    await expect(createNoteAt(root, 'a.md')).rejects.toMatchObject({
+      code: 'entry-already-exists',
+    });
+    expect(await readFile(join(root, 'a.md'), 'utf8')).toBe('uno');
+    await expect(createNoteAt(root, 'a?.md')).rejects.toMatchObject({ code: 'invalid-name' });
+    await expect(createNoteAt(root, '../fuera.md')).rejects.toMatchObject({ code: 'invalid-name' });
   });
 });

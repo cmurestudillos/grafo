@@ -15,6 +15,9 @@ export const ERROR_CODES = [
   'note-not-text',
   'attachment-too-large',
   'image-not-loaded',
+  'index-not-ready',
+  'mention-changed',
+  'undo-unavailable',
   'unexpected',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];

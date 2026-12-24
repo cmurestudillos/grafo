@@ -2,6 +2,7 @@ import type { Messages } from '../../shared/i18n';
 import type { IndexStatus, OpenedVault } from '../../shared/types';
 import { FileTree } from './FileTree';
 import { NewFolderIcon, NewNoteIcon, RebuildIcon } from './icons';
+import { LinksPanel } from './LinksPanel';
 import { NotePane } from './NotePane';
 import { useAppStore } from './store';
 
@@ -14,10 +15,11 @@ export function VaultView({ vault, messages }: Props) {
   const note = useAppStore((state) => state.note);
   const noteId = useAppStore((state) => state.noteId);
   const indexStatus = useAppStore((state) => state.indexStatus);
+  const isPanelOpen = useAppStore((state) => state.settings?.linksPanel ?? false);
   const { closeVault, createEntry, rebuildIndex } = useAppStore.getState();
 
   return (
-    <main className="vault">
+    <main className={note && isPanelOpen ? 'vault with-links' : 'vault'}>
       <aside className="sidebar">
         <header>
           <h1 title={vault.path}>{vault.name}</h1>
@@ -72,6 +74,7 @@ export function VaultView({ vault, messages }: Props) {
       ) : (
         <p className="no-note">{messages.noOpenNote}</p>
       )}
+      {note && isPanelOpen && <LinksPanel key={note.path} path={note.path} messages={messages} />}
     </main>
   );
 }

@@ -8,6 +8,7 @@ import { parseNote, type ParsedNote } from '../../shared/parser';
 import { foldCase } from '../../shared/paths';
 import type { IndexStats } from '../../shared/types';
 import { deleteDatabase, openDatabase } from './database';
+import type { IndexView } from './linkQueries';
 import { scanVault, stampOf, type FileStamp } from './scanVault';
 
 /** Notas por transacción: entre lote y lote se atienden los mensajes y se informa del avance. */
@@ -106,9 +107,14 @@ export class VaultIndex {
   }
 
   resolve(source: string, links: readonly LinkTarget[]): (string | null)[] {
-    this.#resolver ??= this.#createResolver();
-    const resolver = this.#resolver;
+    const { resolver } = this.view();
     return links.map((link) => resolver(link, source));
+  }
+
+  /** Para las consultas de `linkQueries`. No se debe guardar: regenerar el índice la invalida. */
+  view(): IndexView {
+    this.#resolver ??= this.#createResolver();
+    return { root: this.#root, database: this.#database, resolver: this.#resolver };
   }
 
   close(): void {

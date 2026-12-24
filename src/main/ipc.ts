@@ -11,24 +11,27 @@ import {
   type IpcReply,
   type IpcResult,
 } from '../shared/ipc';
+import { newNotePath } from '../shared/links';
 import { baseNameOf, noteNameOf } from '../shared/paths';
-import type { EntryChange, OpenedVault, VaultChange } from '../shared/types';
+import type { EntryChange, EntryMove, OpenedVault, VaultChange } from '../shared/types';
 import { loadWebImage } from './images';
 import { Indexer } from './indexer/indexer';
 import { vaultName, type SettingsStore } from './settings';
 import { createVaultFolder } from './vault/createVault';
 import {
   createEntry,
+  createNoteAt,
   isFolder,
-  moveEntry,
+  movedPath,
   readNote,
-  renameEntry,
+  renamedPath,
   resolveEntry,
   saveAttachment,
   saveCopy,
   saveNote,
 } from './vault/files';
 import { listNotes } from './vault/listNotes';
+import { EntryMover, type MoveResult } from './vault/moveEntry';
 import { VaultSession } from './vault/session';
 import { replyToCloseRequest } from './window';
 
@@ -39,7 +42,11 @@ type Handlers = {
   ) => IpcResult<C> | Promise<IpcResult<C>>;
 };
 
-export function registerIpc(settings: SettingsStore, indexFolder: string): VaultSession {
+export function registerIpc(
+  settings: SettingsStore,
+  indexFolder: string,
+  backupFolder: string,
+): VaultSession {
   const indexer = new Indexer(indexFolder, (status) => {
     broadcast('index:status', status);
   });
@@ -72,20 +79,24 @@ export function registerIpc(settings: SettingsStore, indexFolder: string): Vault
       return { path, listing: await listNotes(root) };
     });
 
-  const relocate = async (
-    root: string,
-    from: string,
-    operation: () => Promise<string>,
-  ): Promise<string> => {
-    const to = await operation();
-    await settings.relocateAttachments(root, from, to);
-    return to;
-  };
+  const mover = new EntryMover(backupFolder, (from, to) => indexer.ask('planMove', from, to));
+
+  /** `from` es la ruta que tenía el elemento antes de `operation`. */
+  const relocate = (
+    operation: (root: string) => Promise<{ from: string; result: MoveResult }>,
+  ): Promise<EntryMove> =>
+    session.run(async (root) => {
+      const { from, result } = await operation(root);
+      indexer.sync([], true);
+      await settings.relocateAttachments(root, from, result.path);
+      return { ...result, listing: await listNotes(root) };
+    });
 
   const handlers: Handlers = {
     'settings:get': () => settings.current,
     'settings:set-language': (_window, language) => settings.setLanguage(language),
     'settings:set-editor-mode': (_window, mode) => settings.setEditorMode(mode),
+    'settings:set-links-panel': (_window, isOpen) => settings.setLinksPanel(isOpen),
     'vault:pick': async (window) => {
       const { filePaths } = await dialog.showOpenDialog(window, {
         title: messagesFor(settings.current.language).dialogPick,
@@ -141,9 +152,16 @@ export function registerIpc(settings: SettingsStore, indexFolder: string): Vault
       return change((root) => createEntry(root, kind, folder, name));
     },
     'entry:rename': (_window, path, name) =>
-      change((root) => relocate(root, path, () => renameEntry(root, path, name))),
+      relocate(async (root) => ({
+        from: path,
+        result: await mover.move(root, path, await renamedPath(root, path, name)),
+      })),
     'entry:move': (_window, path, folder) =>
-      change((root) => relocate(root, path, () => moveEntry(root, path, folder))),
+      relocate(async (root) => ({
+        from: path,
+        result: await mover.move(root, path, await movedPath(root, path, folder)),
+      })),
+    'entry:undo-move': (_window, id) => relocate((root) => mover.undo(root, id)),
     'entry:trash': (window, path) =>
       session.run(async (root) => {
         const absolute = await resolveEntry(root, path);
@@ -171,7 +189,35 @@ export function registerIpc(settings: SettingsStore, indexFolder: string): Vault
         shell.showItemInFolder(await resolveEntry(root, path));
         return null;
       }),
-    'link:resolve': (_window, source, links) => indexer.resolve(source, links),
+    'link:resolve': async (_window, source, links) =>
+      (await indexer.ask('resolve', source, links)) ?? links.map(() => null),
+    'link:create': (_window, source, link) =>
+      change(async (root) => {
+        // El enlace puede verse roto porque el índice aún no conoce la nota: se comprueba antes.
+        const known = await indexer.ask('locate', source, link);
+        if (known === null) throw new GrafoError('index-not-ready');
+        if (known.path !== null) return known.path;
+        const path = newNotePath(link, source);
+        if (path === null) throw new GrafoError('invalid-request');
+        await createNoteAt(root, path);
+        return path;
+      }),
+    'link:suggest': async (_window, source) => (await indexer.ask('suggest', source)) ?? [],
+    'link:parts': async (_window, source, target) =>
+      (await indexer.ask('partsOf', source, target)) ?? { headings: [], blocks: [] },
+    'links:of': async (_window, path) =>
+      (await indexer.ask('linksOf', path)) ?? { backlinks: { items: [], total: 0 }, outgoing: [] },
+    'links:mentions': async (_window, path) =>
+      (await indexer.ask('mentionsOf', path)) ?? { items: [], isTruncated: false },
+    'links:link-mention': (_window, path, mention) =>
+      session.run(async (root) => {
+        const text = await indexer.ask('linkMention', path, mention);
+        if (text === null) throw new GrafoError('mention-changed');
+        const result = await saveNote(root, mention.path, text, mention.version);
+        if (result.status !== 'saved') throw new GrafoError('mention-changed');
+        indexer.sync([mention.path], false);
+        return null;
+      }),
     'attachment:save': (_window, name, type, bytes) => {
       const extension = imageExtensionOf(type);
       if (extension === null) throw new GrafoError('invalid-request');

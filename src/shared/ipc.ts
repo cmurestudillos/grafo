@@ -7,9 +7,15 @@ import {
   type EditorMode,
   type EntryChange,
   type EntryKind,
+  type EntryMove,
   type IndexStatus,
   type Language,
+  type LinkParts,
+  type LinkSuggestion,
+  type MentionRef,
+  type Mentions,
   type NoteContent,
+  type NoteLinks,
   type NoteListing,
   type OpenedVault,
   type SaveResult,
@@ -21,6 +27,7 @@ export interface IpcContract {
   'settings:get': { args: []; result: AppSettings };
   'settings:set-language': { args: [language: Language]; result: AppSettings };
   'settings:set-editor-mode': { args: [mode: EditorMode]; result: AppSettings };
+  'settings:set-links-panel': { args: [isOpen: boolean]; result: AppSettings };
   /** `null` si el usuario cancela el diálogo. */
   'vault:pick': { args: []; result: OpenedVault | null };
   'vault:create': { args: []; result: OpenedVault | null };
@@ -38,15 +45,27 @@ export interface IpcContract {
   'note:save-copy': { args: [path: string, text: string]; result: string };
   /** Crea una nota o carpeta con un nombre libre dentro de `folder`. */
   'entry:create': { args: [kind: EntryKind, folder: string]; result: EntryChange };
-  /** `name` va sin extensión: las notas conservan la suya. */
-  'entry:rename': { args: [path: string, name: string]; result: EntryChange };
-  'entry:move': { args: [path: string, folder: string]; result: EntryChange };
+  /** `name` va sin extensión: las notas conservan la suya. Actualiza los enlaces de la bóveda. */
+  'entry:rename': { args: [path: string, name: string]; result: EntryMove };
+  'entry:move': { args: [path: string, folder: string]; result: EntryMove };
+  /** Deshace el último cambio de nombre o de sitio. No pisa lo que se haya editado después. */
+  'entry:undo-move': { args: [id: string]; result: EntryMove };
   /** Pide confirmación. `null` si el usuario cancela. */
   'entry:trash': { args: [path: string]; result: NoteListing | null };
   /** Muestra un archivo en el explorador del sistema. No lo abre: podría ser un ejecutable. */
   'entry:reveal': { args: [path: string]; result: null };
   /** Destino de cada enlace escrito en `source`, en el mismo orden. `null` si está roto. */
   'link:resolve': { args: [source: string, links: LinkTarget[]]; result: (string | null)[] };
+  /** Crea la nota a la que apunta un enlace roto. Si ya existe, devuelve su ruta. */
+  'link:create': { args: [source: string, link: LinkTarget]; result: EntryChange };
+  /** Archivos y aliases que se pueden enlazar desde `source`. */
+  'link:suggest': { args: [source: string]; result: LinkSuggestion[] };
+  'link:parts': { args: [source: string, target: string]; result: LinkParts };
+  'links:of': { args: [path: string]; result: NoteLinks };
+  /** Lee todas las notas: solo se pide si el usuario abre la sección. */
+  'links:mentions': { args: [path: string]; result: Mentions };
+  /** Convierte en enlace a `path` una mención de otra nota. */
+  'links:link-mention': { args: [path: string, mention: MentionRef]; result: null };
   /** Guarda una imagen en la carpeta de adjuntos, sin sobrescribir, y devuelve su ruta. */
   'attachment:save': { args: [name: string, type: string, bytes: Uint8Array]; result: string };
   'attachment:set-folder': { args: [folder: string]; result: AppSettings };
@@ -131,6 +150,21 @@ const isLinkTarget: Guard<LinkTarget> = (value): value is LinkTarget =>
 const isLinkTargets: Guard<LinkTarget[]> = (value): value is LinkTarget[] =>
   Array.isArray(value) && value.every(isLinkTarget);
 
+const isPosition: Guard<number> = (value): value is number =>
+  Number.isSafeInteger(value) && Number(value) >= 0;
+
+const isMentionRef: Guard<MentionRef> = (value): value is MentionRef =>
+  typeof value === 'object' &&
+  value !== null &&
+  'path' in value &&
+  isPath(value.path) &&
+  'version' in value &&
+  typeof value.version === 'string' &&
+  'start' in value &&
+  isPosition(value.start) &&
+  'end' in value &&
+  isPosition(value.end);
+
 export const isLanguage: Guard<Language> = (value): value is Language =>
   LANGUAGES.some((language) => language === value);
 
@@ -138,6 +172,7 @@ const ARGUMENT_GUARDS: { [C in IpcChannel]: Guards<IpcArgs<C>> } = {
   'settings:get': [],
   'settings:set-language': [isLanguage],
   'settings:set-editor-mode': [isEditorMode],
+  'settings:set-links-panel': [isBoolean],
   'vault:pick': [],
   'vault:create': [],
   'vault:open-recent': [isPath],
@@ -149,9 +184,16 @@ const ARGUMENT_GUARDS: { [C in IpcChannel]: Guards<IpcArgs<C>> } = {
   'entry:create': [isEntryKind, isFolder],
   'entry:rename': [isPath, isPath],
   'entry:move': [isPath, isFolder],
+  'entry:undo-move': [isText],
   'entry:trash': [isPath],
   'entry:reveal': [isPath],
   'link:resolve': [isPath, isLinkTargets],
+  'link:create': [isPath, isLinkTarget],
+  'link:suggest': [isPath],
+  'link:parts': [isPath, isText],
+  'links:of': [isPath],
+  'links:mentions': [isPath],
+  'links:link-mention': [isPath, isMentionRef],
   'attachment:save': [isText, isText, isBytes],
   'attachment:set-folder': [isFolder],
   'web:open': [isOpenableUrl],

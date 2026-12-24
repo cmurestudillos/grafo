@@ -142,19 +142,32 @@ export function createEntry(
     : createWithFreeName(root, folder, name, '', (file) => mkdir(file));
 }
 
-export async function renameEntry(root: string, path: string, name: string): Promise<string> {
+/** Ruta que tendrá el elemento con el nombre nuevo. */
+export async function renamedPath(root: string, path: string, name: string): Promise<string> {
   if (!isValidName(name)) throw new GrafoError('invalid-name');
   const source = await resolveEntry(root, path);
   const extension = (await isFolder(source)) ? '' : (NOTE_EXTENSION.exec(path)?.[0] ?? '');
-  return relocate(root, path, joinPath(parentOf(path), name + extension));
+  return joinPath(parentOf(path), name + extension);
 }
 
-export async function moveEntry(root: string, path: string, folder: string): Promise<string> {
+/** Ruta que tendrá el elemento dentro de `folder`. */
+export async function movedPath(root: string, path: string, folder: string): Promise<string> {
   if (isInside(folder, path)) throw new GrafoError('move-into-itself');
   if (folder !== '' && !(await isFolder(await resolveEntry(root, folder)))) {
     throw new GrafoError('invalid-request');
   }
-  return relocate(root, path, joinPath(folder, baseNameOf(path)));
+  return joinPath(folder, baseNameOf(path));
+}
+
+/** Crea una nota vacía en esa ruta exacta, con las carpetas que falten. */
+export async function createNoteAt(root: string, path: string): Promise<void> {
+  if (!path.split('/').every(isValidName)) throw new GrafoError('invalid-name');
+  await createMissingFolders(root, parentOf(path));
+  try {
+    await writeFile(await resolveNote(root, path), '', { flag: 'wx' });
+  } catch (error) {
+    throw toEntryError(error);
+  }
 }
 
 export async function isFolder(absolute: string): Promise<boolean> {
@@ -165,8 +178,9 @@ export async function isFolder(absolute: string): Promise<boolean> {
   }
 }
 
-async function relocate(root: string, from: string, to: string): Promise<string> {
-  if (from === to) return to;
+/** Cambia la ruta de un elemento sin sobrescribir nada. No toca los enlaces. */
+export async function relocateEntry(root: string, from: string, to: string): Promise<void> {
+  if (from === to) return;
   const [source, target] = await Promise.all([resolveEntry(root, from), resolveEntry(root, to)]);
   try {
     // `rename` sobrescribe en macOS y Linux: hay que comprobar antes que el destino esté libre.
@@ -185,7 +199,6 @@ async function relocate(root: string, from: string, to: string): Promise<string>
   } catch (error) {
     throw toEntryError(error);
   }
-  return to;
 }
 
 async function createWithFreeName(

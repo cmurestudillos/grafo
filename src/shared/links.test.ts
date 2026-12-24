@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createLinkResolver } from './links';
+import { createLinkResolver, newNotePath } from './links';
 
 const files = [
   'Inicio.md',
@@ -61,5 +61,23 @@ describe('createLinkResolver', () => {
     expect(markdown('../Nota.md', 'a/x.md')).toBe('Nota.md');
     expect(markdown('../../Nota.md', 'a/x.md')).toBeNull();
     expect(markdown('Otra.md', 'a/x.md')).toBe('c/Otra.md');
+  });
+});
+
+describe('newNotePath', () => {
+  it.each([
+    ['wikilink', 'Idea', 'a/Idea.md'],
+    ['wikilink', 'v1.2', 'a/v1.2.md'],
+    ['wikilink', 'Idea.md', 'a/Idea.md'],
+    ['wikilink', 'c/Idea', 'c/Idea.md'],
+    ['wikilink', '/Idea', 'Idea.md'],
+    ['wikilink', '../Idea', 'Idea.md'],
+    ['markdown', 'c/Idea.md', 'a/c/Idea.md'],
+    ['wikilink', '../../Idea', null],
+    ['wikilink', 'foto.png', null],
+    ['wikilink', 'informe.pdf', null],
+    ['wikilink', '', null],
+  ] as const)('%s %s', (kind, target, expected) => {
+    expect(newNotePath({ kind, target }, 'a/Nota.md')).toBe(expected);
   });
 });

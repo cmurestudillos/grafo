@@ -1,29 +1,35 @@
 import { create } from 'zustand';
 import type { ErrorCode } from '../../shared/errors';
 import type { IpcArgs, IpcChannel, IpcResult } from '../../shared/ipc';
-import type { LinkTarget } from '../../shared/links';
+import { newNotePath, type LinkTarget } from '../../shared/links';
 import type { LinkText } from '../../shared/parser/linkText';
 import { isInside, NOTE_EXTENSION, noteNameOf, parentOf, relocatePath } from '../../shared/paths';
 import type {
   AppSettings,
   EditorMode,
-  EntryChange,
   EntryKind,
+  EntryMove,
   IndexStatus,
   Language,
+  MentionRef,
   NoteListing,
   OpenedVault,
 } from '../../shared/types';
 import { NoteSession, type ConflictChoice, type NoteState } from './noteSession';
 
 /** Aviso informativo, que no es un error. */
-export interface Notice {
-  kind: 'links-not-updated' | 'copy-saved' | 'broken-link' | 'attachment-folder';
-  name: string;
-}
+export type Notice =
+  | {
+      kind: 'links-not-updated' | 'copy-saved' | 'broken-link' | 'attachment-folder';
+      name: string;
+    }
+  | { kind: 'links-updated' | 'move-undone'; name: string; move: EntryMove };
 
 /** Parte de una nota: un encabezado o un bloque. */
 export type Subpath = Pick<LinkText, 'heading' | 'block'>;
+
+/** Adónde ir dentro de la nota abierta. La línea se cuenta desde 1. */
+export type Jump = Subpath | { line: number };
 
 const MAX_ATTACHMENT_BYTES = 100 * 1024 * 1024;
 
@@ -41,7 +47,7 @@ interface AppState {
   /** Identifica cada apertura: renombrar cambia la ruta, pero no debe reiniciar el editor. */
   noteId: number;
   /** Parte de la nota abierta a la que hay que ir. Cada petición es un objeto distinto. */
-  jump: Subpath | null;
+  jump: Jump | null;
   expanded: ReadonlySet<string>;
   /** Elemento cuyo nombre se está editando. `isNew` si se acaba de crear. */
   renaming: { path: string; isNew: boolean } | null;
@@ -56,7 +62,12 @@ interface AppState {
   rebuildIndex: () => Promise<void>;
   openNote: (path: string) => Promise<void>;
   editNote: (snapshot: () => string) => void;
-  /** Abre el destino de un enlace escrito en la nota `source`. */
+  openNoteAt: (path: string, line: number) => Promise<void>;
+  setLinksPanel: (isOpen: boolean) => Promise<void>;
+  /** Enlaza una mención a `path`. Devuelve si se ha podido. */
+  linkMention: (path: string, mention: MentionRef) => Promise<boolean>;
+  undoMove: (id: string) => Promise<void>;
+  /** Abre el destino de un enlace escrito en la nota `source`. Si está roto, crea la nota. */
   followLink: (source: string, link: LinkTarget & Subpath) => Promise<void>;
   openWeb: (url: string) => Promise<void>;
   /** Descarga una imagen de internet. `null` si no se ha podido. */
@@ -115,18 +126,23 @@ export const useAppStore = create<AppState>()((set, get) => {
     set({ expanded });
   }
 
-  /** Cambia la ruta de un elemento y la de todo lo que cuelga de él, incluida la nota abierta. */
+  /**
+   * Cambia la ruta de un elemento y la de todo lo que cuelga de él, incluida la nota abierta.
+   * También puede cambiar sus enlaces, así que después se compara con el disco.
+   */
   async function relocate(
     from: string,
-    request: () => Promise<EntryChange | undefined>,
-  ): Promise<boolean> {
-    let moved = false;
+    request: () => Promise<EntryMove | undefined>,
+  ): Promise<EntryMove | null> {
+    const done: { move: EntryMove | null } = { move: null };
     const run = async (): Promise<string | null> => {
       const change = await request();
       if (!change) return null;
-      moved = change.path !== from;
+      done.move = change;
       applyListing(change.listing);
       set((state) => ({
+        // El cambio anterior ya no se puede deshacer.
+        notice: null,
         expanded: new Set([...state.expanded].map((path) => relocatePath(path, from, change.path))),
       }));
       return change.path;
@@ -139,9 +155,18 @@ export const useAppStore = create<AppState>()((set, get) => {
         return to === null ? null : relocatePath(current.state.path, from, to);
       });
     } else {
+      await current?.flush();
       await run();
     }
-    return moved;
+    if (done.move !== null) await current?.checkDisk();
+    return done.move;
+  }
+
+  function reportMove(name: string, move: EntryMove): void {
+    if (!move.isIndexed) set({ notice: { kind: 'links-not-updated', name } });
+    else if (move.updated > 0 || move.skipped.length > 0) {
+      set({ notice: { kind: 'links-updated', name, move } });
+    }
   }
 
   return {
@@ -240,7 +265,15 @@ export const useAppStore = create<AppState>()((set, get) => {
       if (!paths) return;
       const path = paths[0] ?? null;
       if (path === null) {
-        set({ notice: { kind: 'broken-link', name: target } });
+        if (newNotePath({ kind, target }, source) === null) {
+          set({ notice: { kind: 'broken-link', name: target } });
+          return;
+        }
+        const change = await call('link:create', source, { kind, target });
+        if (!change) return;
+        applyListing(change.listing);
+        expand(parentOf(change.path));
+        await get().openNote(change.path);
       } else if (NOTE_EXTENSION.test(path)) {
         await get().openNote(path);
         const isOpen = get().note?.path === path;
@@ -248,6 +281,18 @@ export const useAppStore = create<AppState>()((set, get) => {
       } else {
         await call('entry:reveal', path);
       }
+    },
+    openNoteAt: async (path, line) => {
+      await get().openNote(path);
+      if (get().note?.path === path) set({ jump: { line } });
+    },
+    setLinksPanel: async (isOpen) => {
+      const settings = await call('settings:set-links-panel', isOpen);
+      if (settings) set({ settings });
+    },
+    linkMention: async (path, { path: source, version, start, end }) => {
+      const mention = { path: source, version, start, end };
+      return (await call('links:link-mention', path, mention)) !== undefined;
     },
     openWeb: async (url) => {
       await call('web:open', url);
@@ -294,18 +339,25 @@ export const useAppStore = create<AppState>()((set, get) => {
       set({ renaming: null });
     },
     renameEntry: async (path, name) => {
-      const isNew = get().renaming?.isNew ?? false;
       set({ renaming: null });
-      const moved = await relocate(path, () => call('entry:rename', path, name));
-      // A una nota recién creada todavía no la enlaza nadie.
-      if (moved && !isNew) set({ notice: { kind: 'links-not-updated', name: noteNameOf(path) } });
+      const move = await relocate(path, () => call('entry:rename', path, name));
+      if (move) reportMove(noteNameOf(path), move);
     },
     moveEntry: async (path, folder) => {
       if (parentOf(path) === folder) return;
-      const moved = await relocate(path, () => call('entry:move', path, folder));
-      if (!moved) return;
+      const move = await relocate(path, () => call('entry:move', path, folder));
+      if (!move) return;
       expand(folder);
-      set({ notice: { kind: 'links-not-updated', name: noteNameOf(path) } });
+      reportMove(noteNameOf(path), move);
+    },
+    undoMove: async (id) => {
+      const { notice } = get();
+      if (notice?.kind !== 'links-updated') return;
+      const from = notice.move.path;
+      const move = await relocate(from, () => call('entry:undo-move', id));
+      if (!move) return;
+      expand(parentOf(move.path));
+      set({ notice: { kind: 'move-undone', name: noteNameOf(move.path), move } });
     },
     trashEntry: async (path) => {
       const affected = session && isInside(session.state.path, path) ? session : null;

@@ -241,8 +241,9 @@ test('sigue los enlaces, recuerda el modo y va a la parte enlazada', async () =>
     .poll(() => app.evaluate(() => (globalThis as { opened?: string }).opened))
     .toBe('https://ejemplo.com');
   await reading().getByRole('link', { name: 'roto' }).click();
-  await expect(page.getByText('«roto» no existe en esta bóveda.')).toBeVisible();
-  expect(await readdir(vault)).not.toContain('roto.md');
+  await expect(page.locator('.note > header h2')).toHaveText('roto');
+  await expect.poll(() => readdir(vault)).toContain('roto.md');
+  await openNote('Muestra');
   await reading().getByRole('link', { name: 'la segunda parte' }).click();
   await expect(reading().getByText('contenido segundo')).toBeInViewport();
 });

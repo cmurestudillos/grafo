@@ -2,7 +2,8 @@
 import { parentPort, workerData } from 'node:worker_threads';
 import type { IndexStatus } from '../../shared/types';
 import { isDamaged } from './database';
-import type { IndexMessage, IndexRequest, IndexWorkerData } from './indexer';
+import type { IndexMessage, IndexQuery, IndexRequest, IndexWorkerData } from './indexer';
+import { linkMention, linksOf, mentionsOf, partsOf, planMove, suggestLinks } from './linkQueries';
 import { VaultIndex, type SyncOptions } from './vaultIndex';
 
 if (!parentPort) throw new Error('Este archivo solo funciona como worker');
@@ -15,6 +16,10 @@ let scan = true;
 let rebuild = false;
 let closing = false;
 let running = false;
+/** Consultas que necesitan el índice al día. */
+let waiting: IndexQuery[] = [];
+/** Solo interesan las menciones de la última nota pedida. */
+let mentionsQuery = 0;
 
 const publish = (status: IndexStatus): void => {
   port.postMessage({ type: 'status', status } satisfies IndexMessage);
@@ -54,13 +59,57 @@ async function run(): Promise<void> {
     do {
       await synchronize();
     } while (!closing && (rebuild || scan || changed.size > 0));
-    if (!closing && index) publish({ state: 'ready', stats: index.stats() });
+    if (!closing && index) {
+      answerWaiting(index);
+      publish({ state: 'ready', stats: index.stats() });
+    }
   } catch (error) {
     console.error('[index]', error);
+    answerWaiting(null);
     publish({ state: 'failed' });
   } finally {
     running = false;
     if (closing) finish();
+  }
+}
+
+function answerWaiting(ready: VaultIndex | null): void {
+  const queries = waiting;
+  waiting = [];
+  for (const query of queries) void answer(query, ready);
+}
+
+async function answer(query: IndexQuery, source: VaultIndex | null): Promise<void> {
+  let value: unknown = null;
+  try {
+    if (source) value = await evaluate(query, source);
+  } catch (error) {
+    console.error('[index]', error);
+  }
+  port.postMessage({ type: 'answer', id: query.id, value } satisfies IndexMessage);
+}
+
+function evaluate(query: IndexQuery, source: VaultIndex): unknown {
+  switch (query.name) {
+    case 'resolve':
+      return source.resolve(...query.args);
+    case 'locate': {
+      const [note, link] = query.args;
+      return { path: source.resolve(note, [link])[0] ?? null };
+    }
+    case 'linksOf':
+      return linksOf(source.view(), ...query.args);
+    case 'mentionsOf':
+      mentionsQuery = query.id;
+      return mentionsOf(source.view(), ...query.args, () => closing || mentionsQuery !== query.id);
+    case 'linkMention':
+      return linkMention(source.view(), ...query.args);
+    case 'suggest':
+      return suggestLinks(source.view(), ...query.args);
+    case 'partsOf':
+      return partsOf(source.view(), ...query.args);
+    case 'planMove':
+      return planMove(source.view(), ...query.args);
   }
 }
 
@@ -79,18 +128,14 @@ port.on('message', (request: IndexRequest) => {
     case 'rebuild':
       rebuild = true;
       break;
-    case 'resolve': {
-      const { id, source, links } = request;
-      let paths: (string | null)[];
-      try {
-        paths = index?.resolve(source, links) ?? links.map(() => null);
-      } catch (error) {
-        console.error('[index]', error);
-        paths = links.map(() => null);
+    case 'query':
+      if (request.name !== 'planMove' && request.name !== 'locate') {
+        void answer(request, index);
+        return;
       }
-      port.postMessage({ type: 'resolved', id, paths } satisfies IndexMessage);
-      return;
-    }
+      waiting.push(request);
+      scan = true;
+      break;
     case 'close':
       closing = true;
       if (!running) finish();

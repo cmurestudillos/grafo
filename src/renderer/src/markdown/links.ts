@@ -50,12 +50,47 @@ async function resolvePending(): Promise<void> {
   for (const listener of listeners) listener();
 }
 
+const keyOf = (vault: string | undefined, source: string, { kind, target }: LinkTarget): string =>
+  JSON.stringify([vault, source, kind, target]);
+
+/** Para el editor, que no usa hooks. Hay que crear uno por vista y destruirlo con ella. */
+export class LinkWatcher {
+  /** Enlaces ya pedidos desde el último aviso del índice. */
+  #requested = new Set<string>();
+  readonly #stop: (() => void)[];
+
+  /** `onChange` avisa de que `isBroken` puede dar otra respuesta. */
+  constructor(onChange: () => void) {
+    this.#stop = [
+      subscribe(onChange),
+      useAppStore.subscribe(({ indexStatus }, previous) => {
+        if (indexStatus === previous.indexStatus || indexStatus?.state !== 'ready') return;
+        this.#requested = new Set();
+        onChange();
+      }),
+    ];
+  }
+
+  isBroken(source: string, link: LinkTarget): boolean {
+    const key = keyOf(useAppStore.getState().vault?.path, source, link);
+    if (!this.#requested.has(key)) {
+      this.#requested.add(key);
+      request({ key, source, link });
+    }
+    return known.get(key) === null;
+  }
+
+  destroy(): void {
+    for (const stop of this.#stop) stop();
+  }
+}
+
 export function useResolvedLink(source: string, { kind, target }: LinkTarget): Resolved {
   const vault = useAppStore((state) => state.vault?.path);
   const indexStatus = useAppStore((state) => state.indexStatus);
   // Cada vez que el índice se pone al día, un enlace puede tener otro destino.
   const revision = indexStatus?.state === 'ready' ? indexStatus : null;
-  const key = JSON.stringify([vault, source, kind, target]);
+  const key = keyOf(vault, source, { kind, target });
 
   useEffect(() => {
     request({ key, source, link: { kind, target } });

@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { messagesFor, type Messages } from '../../shared/i18n';
+import { noteNameOf } from '../../shared/paths';
 import { CloseIcon } from './icons';
 import { useAppStore, type Notice } from './store';
 import { VaultView } from './VaultView';
@@ -14,6 +15,7 @@ export function App() {
   const connect = useAppStore((state) => state.connect);
   const dismissNotice = useAppStore((state) => state.dismissNotice);
   const dismissError = useAppStore((state) => state.dismissError);
+  const { undoMove } = useAppStore.getState();
   const language = settings?.language;
 
   useEffect(() => {
@@ -47,6 +49,15 @@ export function App() {
       {notice && (
         <div className="notice info" role="status">
           <span>{noticeText(notice, messages)}</span>
+          {notice.kind === 'links-updated' && notice.move.undoId !== null && (
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => void undoMove(notice.move.undoId ?? '')}
+            >
+              {messages.undo}
+            </button>
+          )}
           <button
             type="button"
             className="icon-button"
@@ -66,8 +77,29 @@ export function App() {
   );
 }
 
-function noticeText({ kind, name }: Notice, messages: Messages): string {
+const MAX_NAMES = 5;
+
+function namesIn(paths: readonly string[], messages: Messages): string {
+  const names = paths.slice(0, MAX_NAMES).map(noteNameOf).join(', ');
+  const rest = paths.length - MAX_NAMES;
+  return rest > 0 ? `${names} ${messages.andMore(rest)}` : names;
+}
+
+function noticeText(notice: Notice, messages: Messages): string {
+  const { kind, name } = notice;
   switch (kind) {
+    case 'links-updated':
+    case 'move-undone': {
+      const { updated, skipped, kept } = notice.move;
+      return [
+        kind === 'move-undone' && messages.moveUndone(name),
+        kind === 'links-updated' && updated > 0 && messages.linksUpdated(updated),
+        skipped.length > 0 && messages.linksSkipped(namesIn(skipped, messages)),
+        kept.length > 0 && messages.editsKept(namesIn(kept, messages)),
+      ]
+        .filter(Boolean)
+        .join(' ');
+    }
     case 'copy-saved':
       return messages.savedAsCopy(name);
     case 'links-not-updated':

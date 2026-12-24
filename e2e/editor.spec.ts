@@ -158,7 +158,6 @@ test('crea una nota, le pone nombre y la renombra mientras se edita', async () =
   await page.getByRole('menuitem', { name: 'Cambiar nombre' }).click();
   await page.getByLabel('Nombre nuevo').fill('Cuaderno');
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('status').filter({ hasText: 'no se han actualizado' })).toBeVisible();
   await append(' más');
   await expect.poll(() => disk('Cuaderno.md')).toBe('hola más');
   await expect(access(join(vault, 'Diario.md'))).rejects.toThrow();

@@ -43,10 +43,10 @@ Terminada cuando: una nota de muestra con toda la sintaxis se ve bien en los tre
 
 ## Fase 5. Enlaces
 
-- [ ] Distinguir los enlaces rotos también en live preview
-- [ ] Backlinks con contexto, enlaces salientes y menciones sin enlazar
-- [ ] Autocompletado de enlaces y crear nota desde un enlace roto
-- [ ] Renombrar y mover con actualización de enlaces y copia previa
+- [x] Distinguir los enlaces rotos también en live preview
+- [x] Backlinks con contexto, enlaces salientes y menciones sin enlazar
+- [x] Autocompletado de enlaces y crear nota desde un enlace roto
+- [x] Renombrar y mover con actualización de enlaces y copia previa
 
 Terminada cuando: renombrar una nota no deja enlaces rotos y se puede deshacer.
 

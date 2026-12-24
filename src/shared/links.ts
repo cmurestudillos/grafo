@@ -1,6 +1,7 @@
 /** Resolución de enlaces: de lo que se ha escrito a un archivo de la bóveda. */
 import type { NoteLink } from './parser';
-import { baseNameOf, foldCase, joinPath, parentOf } from './paths';
+import { imageTypeOf } from './images';
+import { baseNameOf, foldCase, joinPath, NOTE_EXTENSION, parentOf } from './paths';
 
 export type LinkTarget = Pick<NoteLink, 'kind' | 'target'>;
 
@@ -67,6 +68,28 @@ export function createLinkResolver({ files, aliases }: LinkSources): LinkResolve
     const aliased = byAlias.get(path);
     return aliased ? nearest(aliased, folder) : null;
   };
+}
+
+/** Si la dirección de un enlace de Markdown es, tal cual, la ruta relativa de `path`. */
+export function isRelativePathTo(path: string, target: string, source: string): boolean {
+  const relative = joinRelative(foldCase(parentOf(source)), foldCase(target));
+  return relative === foldCase(path) || `${relative}.md` === foldCase(path);
+}
+
+const ATTACHMENT =
+  /\.(?:canvas|pdf|mp3|wav|m4a|ogg|flac|3gp|mp4|webm|mov|mkv|ogv|zip|csv|docx?|xlsx?|pptx?)$/i;
+
+/**
+ * Ruta de la nota que hay que crear para que el enlace deje de estar roto: junto a la de origen,
+ * salvo que el enlace lleve su propia ruta. `null` si apunta a un adjunto o fuera de la bóveda.
+ */
+export function newNotePath({ kind, target }: LinkTarget, source: string): string | null {
+  if (target === '' || ATTACHMENT.test(target) || imageTypeOf(target) !== null) return null;
+  const isFromRoot =
+    target.startsWith('/') ||
+    (kind === 'wikilink' && target.includes('/') && !/^\.\.?\//.test(target));
+  const path = joinRelative(isFromRoot ? '' : parentOf(source), target);
+  return path === null || path === '' ? null : `${path.replace(NOTE_EXTENSION, '')}.md`;
 }
 
 /** Con extensión se busca primero el archivo tal cual (`foto.png`); sin ella, la nota. */

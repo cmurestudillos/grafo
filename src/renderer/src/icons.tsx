@@ -68,6 +68,14 @@ export function RebuildIcon() {
   );
 }
 
+export function LinksIcon() {
+  return (
+    <Icon>
+      <path d="M5.5 6.5h6M5.5 12h4M5.5 17.5h6M12.5 12h6M15.5 9l3 3-3 3" />
+    </Icon>
+  );
+}
+
 export function ChevronIcon() {
   return (
     <Icon>

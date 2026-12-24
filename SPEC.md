@@ -207,3 +207,28 @@ Acordadas en la fase 4, el 2026-12-24:
   `remark-math` tiene una vulnerabilidad conocida.
 - **Arranque de la bóveda:** cuando el watcher está listo se vuelve a listar la bóveda. Motivo: lo
   creado mientras arrancaba no aparecía en el árbol.
+
+Acordadas en la fase 5, el 2026-12-24:
+
+- **Actualizar enlaces al renombrar o mover:** automático, sin preguntar, con un aviso que permite
+  deshacerlo. Motivo: elección del usuario, frente a confirmar cada vez.
+- **Nota nueva desde un enlace roto:** se crea en la carpeta de la nota que lo contiene; si el enlace
+  lleva ruta, en esa ruta. Motivo: elección del usuario. Un enlace a un adjunto que falta no crea
+  nada.
+- **Qué enlaces se reescriben:** solo los que dejarían de llevar al mismo archivo, incluidos los
+  relativos de las notas movidas y los que pasarían a apuntar a otra nota. Los que siguen valiendo,
+  también por alias, no se tocan. Se conserva la forma escrita: nombre, ruta, `.md` y alias.
+- **Comprobación:** cada nota reescrita se vuelve a leer antes de guardarla. Si un enlace no queda
+  como debe, la nota no se modifica y el aviso la nombra.
+- **Copia previa:** en `backups/` de los datos de la aplicación, fuera de la bóveda. Se guardan las
+  10 últimas operaciones de cada bóveda y no se borran al quitarla de recientes.
+- **Deshacer:** solo el último cambio de nombre o de sitio, hasta cerrar la aplicación. Las notas
+  editadas después conservan lo escrito y solo cambian sus enlaces.
+- **Sin índice disponible:** el elemento se mueve igual y se avisa de que los enlaces no se han
+  revisado.
+- **Menciones sin enlazar:** se buscan al abrir la sección, leyendo las notas, y no se guardan en el
+  índice. Cuentan el nombre y los aliases, como palabras completas. El panel muestra 200 como máximo.
+- **Panel de enlaces:** a la derecha, cerrado al principio; se recuerda si está abierto.
+- **Autocompletado de un alias:** escribe `[[Nota|alias]]`, que también entiende Obsidian.
+- **`@codemirror/autocomplete`:** dependencia directa añadida. Ya la traía
+  `@codemirror/lang-markdown`.

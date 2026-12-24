@@ -1,3 +1,5 @@
+import type { Context } from './mentions';
+
 export const LANGUAGES = ['es', 'en'] as const;
 export type Language = (typeof LANGUAGES)[number];
 
@@ -18,6 +20,8 @@ export interface AppSettings {
   language: Language;
   /** Último modo usado: las notas se abren en él. */
   editorMode: EditorMode;
+  /** Si se ve el panel de enlaces. */
+  linksPanel: boolean;
   recentVaults: RecentVault[];
 }
 
@@ -60,6 +64,67 @@ export type EntryKind = 'note' | 'folder';
 export interface EntryChange {
   path: string;
   listing: NoteListing;
+}
+
+/** Resultado de renombrar o mover, y de deshacerlo. */
+export interface EntryMove extends EntryChange {
+  /** Notas en las que se han actualizado enlaces. */
+  updated: number;
+  /** Notas con enlaces que no se han podido actualizar. */
+  skipped: string[];
+  /** Al deshacer: notas editadas después, que conservan lo escrito. */
+  kept: string[];
+  /** Sin índice no se sabe qué enlaces hay: solo se ha movido el elemento. */
+  isIndexed: boolean;
+  /** Para `entry:undo-move`. `null` si no se ha cambiado ningún enlace. */
+  undoId: string | null;
+}
+
+/** Enlace o mención en otra nota, con el texto que lo rodea. */
+export interface Excerpt extends Context {
+  path: string;
+  line: number;
+  start: number;
+  end: number;
+}
+
+export interface OutgoingLink {
+  kind: 'wikilink' | 'markdown';
+  target: string;
+  /** `null` si está roto. */
+  path: string | null;
+}
+
+export interface NoteLinks {
+  /** `total` cuenta también los que no caben en `items`. */
+  backlinks: { items: Excerpt[]; total: number };
+  /** Uno por destino. */
+  outgoing: OutgoingLink[];
+}
+
+export interface Mention extends Excerpt {
+  /** Huella de la nota en la que está. */
+  version: string;
+}
+
+export type MentionRef = Pick<Mention, 'path' | 'version' | 'start' | 'end'>;
+
+export interface Mentions {
+  items: Mention[];
+  isTruncated: boolean;
+}
+
+export interface LinkSuggestion {
+  label: string;
+  /** Lo que se escribe entre `[[` y `]]`. */
+  insert: string;
+  detail: string;
+}
+
+/** Partes de una nota que se pueden enlazar. */
+export interface LinkParts {
+  headings: string[];
+  blocks: string[];
 }
 
 export interface IndexStats {

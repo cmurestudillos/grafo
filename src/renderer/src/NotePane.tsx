@@ -1,6 +1,7 @@
 import type { Messages } from '../../shared/i18n';
 import { noteNameOf } from '../../shared/paths';
 import { EDITOR_MODES } from '../../shared/types';
+import { LinksIcon } from './icons';
 import { Editor } from './Editor';
 import type { NoteState } from './noteSession';
 import { useAppStore } from './store';
@@ -13,7 +14,8 @@ interface Props {
 export function NotePane({ note, messages }: Props) {
   const mode = useAppStore((state) => state.settings?.editorMode ?? 'live');
   const jump = useAppStore((state) => state.jump);
-  const { editNote, setEditorMode } = useAppStore.getState();
+  const isPanelOpen = useAppStore((state) => state.settings?.linksPanel ?? false);
+  const { editNote, setEditorMode, setLinksPanel } = useAppStore.getState();
   const name = noteNameOf(note.path);
 
   return (
@@ -33,12 +35,23 @@ export function NotePane({ note, messages }: Props) {
             </button>
           ))}
         </div>
+        <button
+          type="button"
+          className="icon-button"
+          aria-label={messages.linksPanel}
+          title={messages.linksPanel}
+          aria-pressed={isPanelOpen}
+          onClick={() => void setLinksPanel(!isPanelOpen)}
+        >
+          <LinksIcon />
+        </button>
       </header>
       <SaveProblem note={note} messages={messages} />
       <Editor
         text={note.text}
         revision={note.revision}
         label={messages.editorLabel(name)}
+        completionsLabel={messages.completions}
         path={note.path}
         mode={mode}
         jump={jump}

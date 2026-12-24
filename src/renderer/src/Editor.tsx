@@ -1,3 +1,4 @@
+import { autocompletion } from '@codemirror/autocomplete';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
@@ -8,22 +9,24 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { imageExtensionOf } from '../../shared/images';
 import { findSection } from '../../shared/parser/section';
 import type { EditorMode } from '../../shared/types';
+import { linkCompletion } from './linkCompletion';
 import { livePreview, syncFocus } from './livePreview';
 import { noteSyntax } from './livePreview/syntax';
 import { toggleTask } from './livePreview/tasks';
 import { notePath } from './livePreview/widgets';
 import { MarkdownView } from './markdown/MarkdownView';
-import { useAppStore, type Subpath } from './store';
+import { useAppStore, type Jump } from './store';
 
 interface Props {
   /** Contenido cargado del disco. Solo se aplica al cambiar `revision`. */
   text: string;
   revision: number;
   label: string;
+  completionsLabel: string;
   path: string;
   mode: EditorMode;
   /** Parte de la nota que hay que mostrar. */
-  jump: Subpath | null;
+  jump: Jump | null;
   onEdit: (snapshot: () => string) => void;
 }
 
@@ -110,7 +113,16 @@ function blocksOf(reading: HTMLElement): NodeListOf<HTMLElement> {
   return reading.querySelectorAll<HTMLElement>(':scope > .markdown > [data-line]');
 }
 
-export function Editor({ text, revision, label, path, mode, jump, onEdit }: Props) {
+export function Editor({
+  text,
+  revision,
+  label,
+  completionsLabel,
+  path,
+  mode,
+  jump,
+  onEdit,
+}: Props) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   const reading = useRef<HTMLDivElement>(null);
@@ -119,10 +131,10 @@ export function Editor({ text, revision, label, path, mode, jump, onEdit }: Prop
   const isReading = mode === 'reading';
   /** Lo que muestra el modo lectura. En los demás no se actualiza. */
   const [readingText, setReadingText] = useState(text);
-  const latest = useRef({ text, label, path, mode, onEdit });
+  const latest = useRef({ text, label, completionsLabel, path, mode, onEdit });
 
   useEffect(() => {
-    latest.current = { text, label, path, mode, onEdit };
+    latest.current = { text, label, completionsLabel, path, mode, onEdit };
   });
 
   useEffect(() => {
@@ -167,6 +179,8 @@ export function Editor({ text, revision, label, path, mode, jump, onEdit }: Prop
           EditorView.lineWrapping,
           markdown({ base: markdownLanguage, extensions: noteSyntax }),
           syntaxHighlighting(highlighting),
+          autocompletion({ override: [linkCompletion], icons: false }),
+          EditorState.phrases.of({ Completions: latest.current.completionsLabel }),
           keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
           theme,
           labelling.of(labelled(latest.current.label)),
@@ -237,9 +251,9 @@ export function Editor({ text, revision, label, path, mode, jump, onEdit }: Prop
   useEffect(() => {
     const editor = view.current;
     if (editor === null || jump === null) return;
-    const section = findSection(editor.state.doc.toString(), jump);
-    if (section === null) return;
-    const line = editor.state.doc.line(Math.min(section.line, editor.state.doc.lines));
+    const target = 'line' in jump ? jump : findSection(editor.state.doc.toString(), jump);
+    if (target === null) return;
+    const line = editor.state.doc.line(Math.min(target.line, editor.state.doc.lines));
     editor.dispatch({
       selection: { anchor: line.from },
       effects: EditorView.scrollIntoView(line.from, { y: 'start' }),

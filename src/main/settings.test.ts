@@ -19,7 +19,12 @@ afterEach(async () => {
 describe('SettingsStore', () => {
   it('empieza con valores por defecto', async () => {
     const store = await SettingsStore.load(file, 'es');
-    expect(store.current).toEqual({ language: 'es', editorMode: 'live', recentVaults: [] });
+    expect(store.current).toEqual({
+      language: 'es',
+      editorMode: 'live',
+      linksPanel: false,
+      recentVaults: [],
+    });
   });
 
   it('conserva los cambios al volver a cargar', async () => {
@@ -29,6 +34,7 @@ describe('SettingsStore', () => {
     expect((await SettingsStore.load(file, 'es')).current).toEqual({
       language: 'en',
       editorMode: 'live',
+      linksPanel: false,
       recentVaults: [{ path: '/notas/trabajo', name: 'trabajo', lastOpened: 5 }],
     });
   });
@@ -76,7 +82,12 @@ describe('SettingsStore', () => {
     async (content) => {
       await writeFile(file, content);
       const store = await SettingsStore.load(file, 'es');
-      expect(store.current).toEqual({ language: 'es', editorMode: 'live', recentVaults: [] });
+      expect(store.current).toEqual({
+        language: 'es',
+        editorMode: 'live',
+        linksPanel: false,
+        recentVaults: [],
+      });
     },
   );
 });

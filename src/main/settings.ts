@@ -39,6 +39,10 @@ export class SettingsStore {
     return this.#update({ ...this.#settings, editorMode });
   }
 
+  setLinksPanel(linksPanel: boolean): Promise<AppSettings> {
+    return this.#update({ ...this.#settings, linksPanel });
+  }
+
   attachmentFolder(path: string): string | undefined {
     return this.#settings.recentVaults.find((recent) => recent.path === path)?.attachmentFolder;
   }
@@ -114,6 +118,7 @@ function parseSettings(stored: unknown, defaultLanguage: Language): AppSettings 
   return {
     language: isLanguage(source['language']) ? source['language'] : defaultLanguage,
     editorMode: isEditorMode(source['editorMode']) ? source['editorMode'] : 'live',
+    linksPanel: source['linksPanel'] === true,
     recentVaults: recents.filter(isRecentVault).slice(0, MAX_RECENT_VAULTS),
   };
 }

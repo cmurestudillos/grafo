@@ -3,7 +3,15 @@ import { readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Worker } from 'node:worker_threads';
 import type { LinkTarget } from '../../shared/links';
-import type { IndexStatus } from '../../shared/types';
+import type {
+  IndexStatus,
+  LinkParts,
+  LinkSuggestion,
+  MentionRef,
+  Mentions,
+  NoteLinks,
+} from '../../shared/types';
+import type { MovePlan } from './linkQueries';
 import createWorker from './worker?nodeWorker';
 
 export interface IndexWorkerData {
@@ -12,16 +20,36 @@ export interface IndexWorkerData {
   file: string;
 }
 
+/** Lo que se le puede preguntar al índice. */
+export interface IndexQueries {
+  resolve: { args: [source: string, links: LinkTarget[]]; result: (string | null)[] };
+  /** Como `resolve`, pero espera a que el índice esté al día con el disco. */
+  locate: { args: [source: string, link: LinkTarget]; result: { path: string | null } };
+  linksOf: { args: [path: string]; result: NoteLinks };
+  mentionsOf: { args: [path: string]; result: Mentions };
+  linkMention: { args: [path: string, mention: MentionRef]; result: string | null };
+  suggest: { args: [source: string]; result: LinkSuggestion[] };
+  partsOf: { args: [source: string, target: string]; result: LinkParts };
+  /** También espera a que el índice esté al día. */
+  planMove: { args: [from: string, to: string]; result: MovePlan };
+}
+
+type QueryName = keyof IndexQueries;
+export type IndexQuery = {
+  [Q in QueryName]: { type: 'query'; id: number; name: Q; args: IndexQueries[Q]['args'] };
+}[QueryName];
+
 export type IndexRequest =
   /** `scan` si se han creado, movido o borrado archivos; si no, basta con leer `paths`. */
   | { type: 'sync'; paths: string[]; scan: boolean }
   | { type: 'rebuild' }
-  | { type: 'resolve'; id: number; source: string; links: LinkTarget[] }
+  | IndexQuery
   | { type: 'close' };
 
 export type IndexMessage =
   | { type: 'status'; status: IndexStatus }
-  | { type: 'resolved'; id: number; paths: (string | null)[] };
+  /** `value` es `null` si no se ha podido contestar. */
+  | { type: 'answer'; id: number; value: unknown };
 
 /** Mantiene al día el índice de la bóveda abierta, en un hilo aparte. */
 export class Indexer {
@@ -29,8 +57,8 @@ export class Indexer {
   readonly #onStatus: (status: IndexStatus) => void;
   #root: string | null = null;
   #worker: Worker | null = null;
-  #lastRequest = 0;
-  readonly #resolving = new Map<number, (paths: (string | null)[] | null) => void>();
+  #lastQuery = 0;
+  readonly #waiting = new Map<number, (value: unknown) => void>();
 
   constructor(folder: string, onStatus: (status: IndexStatus) => void) {
     this.#folder = folder;
@@ -47,14 +75,18 @@ export class Indexer {
     this.#send({ type: 'sync', paths, scan });
   }
 
-  async resolve(source: string, links: LinkTarget[]): Promise<(string | null)[]> {
-    if (this.#worker === null) return links.map(() => null);
-    const id = ++this.#lastRequest;
-    const paths = await new Promise<(string | null)[] | null>((resolve) => {
-      this.#resolving.set(id, resolve);
-      this.#send({ type: 'resolve', id, source, links });
+  /** `null` si el índice no puede contestar: no hay ninguno, está arrancando o ha fallado. */
+  async ask<Q extends QueryName>(
+    name: Q,
+    ...args: IndexQueries[Q]['args']
+  ): Promise<IndexQueries[Q]['result'] | null> {
+    if (this.#worker === null) return null;
+    const id = ++this.#lastQuery;
+    const value = await new Promise<unknown>((resolve) => {
+      this.#waiting.set(id, resolve);
+      this.#send({ type: 'query', id, name, args } as IndexQuery);
     });
-    return paths ?? links.map(() => null);
+    return value as IndexQueries[Q]['result'] | null;
   }
 
   rebuild(): void {
@@ -67,7 +99,7 @@ export class Indexer {
     const worker = this.#worker;
     this.#root = null;
     this.#worker = null;
-    this.#abandonResolving();
+    this.#abandonQueries();
     if (!worker) return;
     const exited = new Promise((resolve) => worker.once('exit', resolve));
     worker.postMessage({ type: 'close' } satisfies IndexRequest);
@@ -97,22 +129,22 @@ export class Indexer {
         this.#onStatus(message.status);
         return;
       }
-      this.#resolving.get(message.id)?.(message.paths);
-      this.#resolving.delete(message.id);
+      this.#waiting.get(message.id)?.(message.value);
+      this.#waiting.delete(message.id);
     });
     worker.on('error', (error) => {
       console.error('[index]', error);
       if (this.#worker !== worker) return;
       this.#worker = null;
-      this.#abandonResolving();
+      this.#abandonQueries();
       this.#onStatus({ state: 'failed' });
     });
   }
 
   /** El hilo ya no va a contestar. */
-  #abandonResolving(): void {
-    for (const resolve of this.#resolving.values()) resolve(null);
-    this.#resolving.clear();
+  #abandonQueries(): void {
+    for (const resolve of this.#waiting.values()) resolve(null);
+    this.#waiting.clear();
   }
 
   #send(request: IndexRequest): void {

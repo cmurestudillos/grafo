@@ -152,6 +152,7 @@ small {
   z-index: 1;
   display: flex;
   align-items: center;
+  gap: 12px;
   justify-content: space-between;
   padding: 8px 16px;
   border-bottom: 1px solid var(--warning);
@@ -264,6 +265,10 @@ small {
   width: 100%;
 }
 
+.notice > span {
+  flex: 1;
+}
+
 .notice.info {
   border-color: var(--accent);
   color: var(--ink);
@@ -273,7 +278,12 @@ small {
   display: grid;
   flex: 1;
   grid-template-columns: 270px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   min-height: 0;
+}
+
+.vault.with-links {
+  grid-template-columns: 270px minmax(0, 1fr) 290px;
 }
 
 .sidebar {
@@ -481,6 +491,11 @@ small {
   border-left: 1px solid var(--line);
 }
 
+.note > header .icon-button {
+  align-self: center;
+}
+
+.icon-button[aria-pressed='true'],
 .modes button[aria-pressed='true'] {
   background: var(--line);
   color: var(--ink);
@@ -657,6 +672,7 @@ small {
   text-underline-offset: 3px;
 }
 
+.live-link.broken,
 .markdown a.broken {
   color: var(--ink-muted);
   text-decoration-style: dashed;
@@ -925,4 +941,116 @@ summary.callout-title {
     Menlo,
     Consolas,
     monospace;
+}
+
+.links-panel {
+  overflow: auto;
+  padding: 14px 14px 32px;
+  border-left: 1px solid var(--line);
+}
+
+.links-panel section + section {
+  margin-top: 20px;
+}
+
+.links-panel h3 {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  margin: 0 0 6px;
+  font-size: 13px;
+}
+
+.links-panel h3 button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: inherit;
+}
+
+.links-panel h3 button::before {
+  display: inline-block;
+  width: 14px;
+  color: var(--ink-muted);
+  content: '+';
+}
+
+.links-panel h3 button[aria-expanded='true']::before {
+  content: '−';
+}
+
+.links-panel strong {
+  display: block;
+  margin-top: 8px;
+}
+
+.excerpt {
+  margin-bottom: 6px;
+}
+
+.excerpt .secondary {
+  margin-top: 4px;
+  padding: 1px 8px;
+  font-size: 12px;
+}
+
+.context,
+.outgoing {
+  display: block;
+  width: 100%;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.context {
+  background: var(--paper-raised);
+  color: var(--ink-muted);
+}
+
+.context:hover,
+.outgoing:hover {
+  background: var(--line);
+}
+
+.context mark {
+  background: none;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.outgoing {
+  color: var(--accent);
+}
+
+.outgoing.broken {
+  color: var(--ink-muted);
+  text-decoration: underline dashed;
+}
+
+.editor .cm-tooltip.cm-tooltip-autocomplete {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper-raised);
+  color: var(--ink);
+}
+
+.editor .cm-tooltip.cm-tooltip-autocomplete > ul {
+  font: 14px/1.5 var(--font-ui);
+}
+
+.editor .cm-tooltip.cm-tooltip-autocomplete > ul > li {
+  padding: 3px 10px;
+}
+
+.editor .cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected] {
+  background: var(--line);
+  color: var(--ink);
+}
+
+.editor .cm-completionDetail {
+  color: var(--ink-muted);
 }
