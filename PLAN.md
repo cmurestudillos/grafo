@@ -105,7 +105,7 @@ Terminada cuando: un plugin de ejemplo registra un comando, una vista y un post-
 - [x] GitHub Actions: tests e instaladores en los tres sistemas; con un tag `v*`, borrador de release
 - [x] Icono en todos los tamaños que buscan los escritorios de Linux
 - [x] Web del proyecto en `docs/` (GitHub Pages), con descargas de la última release
-- [ ] Primera ejecución de GitHub Actions en verde en macOS, Windows y Linux (tras el push del usuario)
+- [x] Primera ejecución de GitHub Actions en verde en macOS, Windows y Linux
 
 Decisiones pendientes: ninguna. Están en `SPEC.md`.
 
