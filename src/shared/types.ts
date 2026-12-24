@@ -28,7 +28,7 @@ export interface AppSettings {
 export interface NoteFile {
   /** Ruta relativa a la bóveda, siempre con `/`. */
   path: string;
-  /** Nombre sin la extensión `.md`. */
+  /** Nombre sin la extensión, `.md` o `.canvas`. */
   name: string;
   /** Carpeta relativa a la bóveda, o cadena vacía en la raíz. */
   folder: string;
@@ -36,6 +36,7 @@ export interface NoteFile {
 
 export interface NoteListing {
   notes: NoteFile[];
+  canvases: NoteFile[];
   /** Rutas relativas de todas las carpetas visibles, también las vacías. */
   folders: string[];
   /** Carpetas que no se pudieron leer. */
@@ -58,7 +59,7 @@ export type SaveResult =
   /** No se ha escrito nada. `disk` es `null` si el archivo ya no existe. */
   | { status: 'conflict'; disk: NoteContent | null };
 
-export type EntryKind = 'note' | 'folder';
+export type EntryKind = 'note' | 'canvas' | 'folder';
 
 /** Resultado de crear, renombrar o mover: la ruta final y la bóveda ya actualizada. */
 export interface EntryChange {

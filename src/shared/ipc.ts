@@ -95,6 +95,8 @@ export interface IpcContract {
   'index:rebuild': { args: []; result: null };
   'index:aliases': { args: []; result: NoteAlias[] };
   'index:tags': { args: []; result: TagCount[] };
+  /** Rutas de los archivos que no son notas. */
+  'index:attachments': { args: []; result: string[] };
   /** La sintaxis está en `search/query.ts`. Empezar una búsqueda abandona la anterior. */
   'search:notes': { args: [text: string]; result: SearchResults };
   /** Respuesta a `window:close-request`: si ya no queda nada sin guardar. */
@@ -146,7 +148,7 @@ const isVersion: Guard<string | null> = (value): value is string | null =>
   value === null || typeof value === 'string';
 
 const isEntryKind: Guard<EntryKind> = (value): value is EntryKind =>
-  value === 'note' || value === 'folder';
+  value === 'note' || value === 'canvas' || value === 'folder';
 
 const isBoolean: Guard<boolean> = (value): value is boolean => typeof value === 'boolean';
 
@@ -239,6 +241,7 @@ const ARGUMENT_GUARDS: { [C in IpcChannel]: Guards<IpcArgs<C>> } = {
   'index:rebuild': [],
   'index:aliases': [],
   'index:tags': [],
+  'index:attachments': [],
   'search:notes': [isText],
   'window:close-reply': [isBoolean],
 };

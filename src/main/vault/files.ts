@@ -19,7 +19,7 @@ import {
   isInside,
   isValidName,
   joinPath,
-  NOTE_EXTENSION,
+  DOCUMENT_EXTENSION,
   noteNameOf,
   parentOf,
 } from '../../shared/paths';
@@ -50,8 +50,11 @@ export async function resolveEntry(root: string, path: string): Promise<string> 
   return absolute;
 }
 
+const extensionOf = (path: string): string => DOCUMENT_EXTENSION.exec(path)?.[0] ?? '';
+
+/** También un canvas: los dos se leen y se guardan igual. */
 async function resolveNote(root: string, path: string): Promise<string> {
-  if (!NOTE_EXTENSION.test(path)) throw new GrafoError('invalid-request');
+  if (!DOCUMENT_EXTENSION.test(path)) throw new GrafoError('invalid-request');
   return resolveEntry(root, path);
 }
 
@@ -106,7 +109,7 @@ export async function saveCopy(
 ): Promise<string> {
   await resolveNote(root, path);
   const name = `${noteNameOf(path)} (${suffix})`;
-  return createWithFreeName(root, parentOf(path), name, '.md', (file) =>
+  return createWithFreeName(root, parentOf(path), name, extensionOf(path), (file) =>
     writeFile(file, text, { encoding: 'utf8', flag: 'wx' }),
   );
 }
@@ -137,16 +140,18 @@ export function createEntry(
   folder: string,
   name: string,
 ): Promise<string> {
-  return kind === 'note'
-    ? createWithFreeName(root, folder, name, '.md', (file) => writeFile(file, '', { flag: 'wx' }))
-    : createWithFreeName(root, folder, name, '', (file) => mkdir(file));
+  if (kind === 'folder') return createWithFreeName(root, folder, name, '', (file) => mkdir(file));
+  const [extension, text] = kind === 'note' ? ['.md', ''] : ['.canvas', '{}'];
+  return createWithFreeName(root, folder, name, extension, (file) =>
+    writeFile(file, text, { flag: 'wx' }),
+  );
 }
 
 /** Ruta que tendrá el elemento con el nombre nuevo. */
 export async function renamedPath(root: string, path: string, name: string): Promise<string> {
   if (!isValidName(name)) throw new GrafoError('invalid-name');
   const source = await resolveEntry(root, path);
-  const extension = (await isFolder(source)) ? '' : (NOTE_EXTENSION.exec(path)?.[0] ?? '');
+  const extension = (await isFolder(source)) ? '' : extensionOf(path);
   return joinPath(parentOf(path), name + extension);
 }
 

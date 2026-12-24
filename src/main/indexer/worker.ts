@@ -7,6 +7,7 @@ import { tagsOf } from './tagQuery';
 import type { IndexMessage, IndexQuery, IndexRequest, IndexWorkerData } from './indexer';
 import {
   aliasesOf,
+  attachmentsOf,
   linkMention,
   linksOf,
   mentionsOf,
@@ -118,6 +119,8 @@ function evaluate(query: IndexQuery, source: VaultIndex): unknown {
       return aliasesOf(source.view());
     case 'graph':
       return graphOf(source.view());
+    case 'attachments':
+      return attachmentsOf(source.view());
     case 'tags':
       return tagsOf(source.view());
     case 'suggest':

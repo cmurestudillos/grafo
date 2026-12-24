@@ -10,13 +10,14 @@ import {
   type Rect,
   type Side,
 } from '../../shared/layout';
-import { noteNameOf } from '../../shared/paths';
+import { CANVAS_EXTENSION, noteNameOf } from '../../shared/paths';
 import { NotePane } from './NotePane';
 import { useAppStore } from './store';
 import { TabBar } from './TabBar';
 
 /** Sigma solo se carga si se abre un grafo. */
 const GraphPane = lazy(() => import('./graph/GraphPane'));
+const CanvasPane = lazy(() => import('./canvas/CanvasPane'));
 
 /** Parte del panel, desde cada borde, en la que soltar una pestaña lo divide. */
 const EDGE = 0.25;
@@ -106,6 +107,17 @@ function Pane({ group, rect, isFocused, isOnly, dragged, onDrag, messages }: Pan
         {tab?.graph ? (
           <Suspense>
             <GraphPane key={tab.graph} kind={tab.graph} messages={messages} />
+          </Suspense>
+        ) : tab && entry && note && CANVAS_EXTENSION.test(note.path) ? (
+          <Suspense>
+            <CanvasPane
+              key={`${entry.id} ${note.path}`}
+              tab={tab}
+              entry={entry}
+              note={note}
+              isFocused={isFocused}
+              messages={messages}
+            />
           </Suspense>
         ) : tab && entry && note ? (
           <NotePane

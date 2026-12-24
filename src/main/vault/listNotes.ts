@@ -2,17 +2,18 @@ import type { Dirent } from 'node:fs';
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { errnoOf, GrafoError } from '../../shared/errors';
-import { NOTE_EXTENSION } from '../../shared/paths';
+import { CANVAS_EXTENSION, NOTE_EXTENSION, noteNameOf } from '../../shared/paths';
 import type { NoteFile, NoteListing } from '../../shared/types';
 
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 
 /**
- * Lista las notas de una bóveda. Omite los elementos ocultos (`.git`, `.grafo`...) y no sigue
+ * Lista las notas y los canvas de una bóveda. Omite los elementos ocultos (`.git`, `.grafo`...) y no sigue
  * enlaces simbólicos, que podrían formar ciclos o salir de la bóveda.
  */
 export async function listNotes(root: string): Promise<NoteListing> {
   const notes: NoteFile[] = [];
+  const canvases: NoteFile[] = [];
   const folders: string[] = [];
   const unreadableFolders: string[] = [];
 
@@ -33,18 +34,23 @@ export async function listNotes(root: string): Promise<NoteListing> {
       if (entry.isDirectory()) {
         subfolders.push(path);
         folders.push(path);
-      } else if (entry.isFile() && NOTE_EXTENSION.test(entry.name)) {
-        notes.push({ path, name: entry.name.replace(NOTE_EXTENSION, ''), folder });
+      } else if (entry.isFile()) {
+        const list = NOTE_EXTENSION.test(path)
+          ? notes
+          : CANVAS_EXTENSION.test(path)
+            ? canvases
+            : null;
+        list?.push({ path, name: noteNameOf(path), folder });
       }
     }
     await Promise.all(subfolders.map(readFolder));
   };
 
   await readFolder('');
-  notes.sort((a, b) => collator.compare(a.path, b.path));
+  for (const list of [notes, canvases]) list.sort((a, b) => collator.compare(a.path, b.path));
   folders.sort((a, b) => collator.compare(a, b));
   unreadableFolders.sort((a, b) => collator.compare(a, b));
-  return { notes, folders, unreadableFolders };
+  return { notes, canvases, folders, unreadableFolders };
 }
 
 function toVaultError(error: unknown): GrafoError {

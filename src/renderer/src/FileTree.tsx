@@ -5,8 +5,9 @@ import { isInside, parentOf } from '../../shared/paths';
 import { indexTree, visibleRows, type TreeRow } from '../../shared/tree';
 import type { NoteListing } from '../../shared/types';
 import { labelOf, runCommand, wantsNewTab, type CommandId } from './commands';
+import { DRAGGED_FILE } from './canvas/dragged';
 import { ContextMenu, type MenuItem } from './ContextMenu';
-import { ChevronIcon } from './icons';
+import { CanvasIcon, ChevronIcon } from './icons';
 import { useAppStore } from './store';
 
 /** Igual que `.tree-row` en styles.css. Con filas de alto fijo, virtualizar es una división. */
@@ -36,14 +37,11 @@ const folderOf = (row: TreeRow | null): string => {
 export function FileTree({ listing, messages }: Props) {
   const expanded = useAppStore((state) => state.expanded);
   const renaming = useAppStore((state) => state.renaming);
-  const openPath = useAppStore((state) => state.note?.path);
+  const openPath = useAppStore((state) => state.file?.path);
   const actions = useAppStore.getState();
 
-  const { folders, notes } = listing;
-  const index = useMemo(
-    () => indexTree({ folders, notes, unreadableFolders: [] }),
-    [folders, notes],
-  );
+  const { folders, notes, canvases } = listing;
+  const index = useMemo(() => indexTree({ folders, notes, canvases }), [folders, notes, canvases]);
   const rows = useMemo(() => visibleRows(index, expanded), [index, expanded]);
 
   const container = useRef<HTMLDivElement>(null);
@@ -180,8 +178,8 @@ export function FileTree({ listing, messages }: Props) {
   };
 
   const menuItems = ({ row }: OpenMenu): MenuItem[] => {
-    const ids: CommandId[] = ['new-note', 'new-folder'];
-    if (row?.kind !== 'note') ids.push('set-attachments');
+    const ids: CommandId[] = ['new-note', 'new-canvas', 'new-folder'];
+    if (row === null || row.kind === 'folder') ids.push('set-attachments');
     if (row) ids.push('toggle-bookmark', 'rename-entry', 'move-entry', 'trash-entry');
     const target = row ?? { kind: 'folder', path: '' };
     return ids.map((id) => ({
@@ -279,8 +277,10 @@ export function FileTree({ listing, messages }: Props) {
                 }}
                 onDragStart={(event) => {
                   dragged.current = row.path;
-                  event.dataTransfer.effectAllowed = 'move';
+                  event.dataTransfer.effectAllowed = 'copyMove';
                   event.dataTransfer.setData('text/plain', row.name);
+                  // Para soltarla en un canvas.
+                  if (!isFolder) event.dataTransfer.setData(DRAGGED_FILE, row.path);
                 }}
                 onDragEnd={() => {
                   dragged.current = null;
@@ -308,7 +308,10 @@ export function FileTree({ listing, messages }: Props) {
                     }}
                   />
                 ) : (
-                  <span>{row.name}</span>
+                  <>
+                    {row.kind === 'canvas' && <CanvasIcon />}
+                    <span>{row.name}</span>
+                  </>
                 )}
               </div>
             );

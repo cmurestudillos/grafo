@@ -83,7 +83,7 @@ export function NotePane({ tab, entry, note, isFocused, messages }: PaneProps) {
   );
 }
 
-function SaveProblem({ note: { path, conflict, status }, messages }: Props) {
+export function SaveProblem({ note: { path, conflict, status }, messages }: Props) {
   const { resolveConflict, retrySave, discardChanges } = useAppStore.getState();
 
   if (conflict) {

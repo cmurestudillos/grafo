@@ -116,6 +116,86 @@ export function OpenIcon() {
   );
 }
 
+export function CanvasIcon() {
+  return (
+    <Icon>
+      <path d="M3.5 5h8v6h-8zM13.5 14h7v5.5h-7zM7.5 11v6h6" />
+    </Icon>
+  );
+}
+
+export function CardIcon() {
+  return (
+    <Icon>
+      <path d="M4 5.5h16v13H4zM8 10h8M8 14h5" />
+    </Icon>
+  );
+}
+
+export function WebIcon() {
+  return (
+    <Icon>
+      <path d="M12 4a8 8 0 1 0 0 16 8 8 0 1 0 0-16M4 12h16M12 4c5 5 5 11 0 16M12 4c-5 5-5 11 0 16" />
+    </Icon>
+  );
+}
+
+export function GroupIcon() {
+  return (
+    <Icon>
+      <path d="M4 8V4.5h3.5M11 4.5h2M16.5 4.5H20V8M20 11v2M20 16v3.5h-3.5M13 19.5h-2M7.5 19.5H4V16M4 13v-2" />
+    </Icon>
+  );
+}
+
+export function UndoIcon() {
+  return (
+    <Icon>
+      <path d="M9 5 4.5 9.5 9 14M5 9.5h9a5 5 0 0 1 0 10h-3" />
+    </Icon>
+  );
+}
+
+export function RedoIcon() {
+  return (
+    <Icon>
+      <path d="M15 5l4.5 4.5L15 14M19 9.5h-9a5 5 0 0 0 0 10h3" />
+    </Icon>
+  );
+}
+
+export function CopyIcon() {
+  return (
+    <Icon>
+      <path d="M8.5 8.5h11v11h-11zM15.5 8.5v-4h-11v11h4" />
+    </Icon>
+  );
+}
+
+export function TrashIcon() {
+  return (
+    <Icon>
+      <path d="M5 7h14M9.5 7V4.5h5V7M7 7l1 12.5h8L17 7M10.5 10.5v5.5M13.5 10.5v5.5" />
+    </Icon>
+  );
+}
+
+export function EditIcon() {
+  return (
+    <Icon>
+      <path d="M5 19l1-4L16.5 4.5l3 3L9 18zM14 7l3 3" />
+    </Icon>
+  );
+}
+
+export function ConnectIcon() {
+  return (
+    <Icon>
+      <path d="M4 9h5v6H4zM15 9h5v6h-5zM9 12h6" />
+    </Icon>
+  );
+}
+
 export function BackIcon() {
   return (
     <Icon>

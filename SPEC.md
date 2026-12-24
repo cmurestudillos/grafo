@@ -311,3 +311,22 @@ Acordadas en la fase 9, el 2026-12-24:
   las que faltan; las de la nota no cambian.
 - **Esquema:** comparte el panel derecho con los enlaces y se pone al día al guardar la nota.
 - **Atajo:** Ctrl/Cmd+Mayús+D para la nota de hoy.
+
+Acordadas en la fase 10, el 2026-12-24:
+
+- **Dibujo del canvas:** código propio, con las tarjetas en HTML y las conexiones en SVG. Motivo:
+  elección del usuario; no añade dependencias y conserva los datos sin convertirlos a otro modelo.
+- **Integración:** los `.canvas` están en el árbol, en «Ir a una nota» y en las pestañas, pero no en los
+  backlinks, la búsqueda ni los datos del grafo como notas. Motivo: elección del usuario.
+- **Sin perder datos:** se conservan los campos, los tipos y los elementos desconocidos, su orden y la
+  forma en que está escrito el JSON. Los nuevos se escriben con un elemento por línea. Un archivo que
+  no es un canvas válido se muestra, pero no se puede cambiar.
+- **Renombrar o mover:** cambia las rutas de las tarjetas y también los enlaces escritos en sus textos,
+  con la misma copia y el mismo Deshacer que las notas.
+- **Guardado y deshacer:** el guardado y los conflictos son los de las notas. Lo que se puede deshacer
+  es del canvas, no de cada panel, y se pierde si el archivo cambia por fuera.
+- **Orden de dibujo:** los grupos van debajo de las conexiones, y las conexiones, debajo de las demás
+  tarjetas. Dentro de cada capa se respeta el orden del archivo.
+- **Enlaces web:** se abren en el navegador; no se incrustan páginas. Motivo: seguridad y uso sin
+  conexión.
+- **Vista:** la posición y la escala se recuerdan hasta cerrar la ventana. Después se ve todo.

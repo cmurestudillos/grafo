@@ -1,6 +1,9 @@
 /** Rutas relativas a la bóveda, siempre con `/`. La raíz es la cadena vacía. */
 
 export const NOTE_EXTENSION = /\.md$/i;
+export const CANVAS_EXTENSION = /\.canvas$/i;
+/** Lo que se abre en una pestaña y se guarda como texto. */
+export const DOCUMENT_EXTENSION = /\.(md|canvas)$/i;
 
 const RESERVED_ON_WINDOWS = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i;
 // Además de lo que prohíbe algún sistema, `# ^ [ ] |` romperían los wikilinks.
@@ -26,8 +29,9 @@ export function baseNameOf(path: string): string {
   return path.slice(path.lastIndexOf('/') + 1);
 }
 
+/** Nombre de una nota o de un canvas, sin su extensión. */
 export function noteNameOf(path: string): string {
-  return baseNameOf(path).replace(NOTE_EXTENSION, '');
+  return baseNameOf(path).replace(DOCUMENT_EXTENSION, '');
 }
 
 export function joinPath(folder: string, name: string): string {

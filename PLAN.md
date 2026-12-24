@@ -82,8 +82,8 @@ Terminada cuando: editar propiedades conserva el resto del frontmatter.
 
 ## Fase 10. Canvas
 
-- [ ] Lectura y escritura de JSON Canvas
-- [ ] Tarjetas, notas embebidas, conexiones, zoom y pan
+- [x] Lectura y escritura de JSON Canvas
+- [x] Tarjetas, notas embebidas, conexiones, zoom y pan
 
 Terminada cuando: un `.canvas` existente se abre y se guarda sin perder datos.
 

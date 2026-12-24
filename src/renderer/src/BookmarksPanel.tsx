@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import type { Messages } from '../../shared/i18n';
 import { moveBookmark, type Bookmark } from '../../shared/organization';
 import { baseNameOf, noteNameOf } from '../../shared/paths';
+import { documentsOf } from '../../shared/tree';
 import { wantsNewTab } from './commands';
 import { CloseIcon, FolderIcon } from './icons';
 import { useAppStore } from './store';
@@ -14,7 +15,10 @@ export function BookmarksPanel({ messages }: { messages: Messages }) {
   /** Posición en la que caería lo que se arrastra. */
   const [drop, setDrop] = useState<number | null>(null);
   const existing = useMemo(
-    () => new Set([...(vault?.notes.map(({ path }) => path) ?? []), ...(vault?.folders ?? [])]),
+    () =>
+      new Set([
+        ...(vault ? [...documentsOf(vault).map(({ path }) => path), ...vault.folders] : []),
+      ]),
     [vault],
   );
 

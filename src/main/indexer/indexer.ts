@@ -36,6 +36,7 @@ export interface IndexQueries {
   aliases: { args: []; result: NoteAlias[] };
   graph: { args: []; result: GraphData };
   tags: { args: []; result: TagCount[] };
+  attachments: { args: []; result: string[] };
   suggest: { args: [source: string]; result: LinkSuggestion[] };
   partsOf: { args: [source: string, target: string]; result: LinkParts };
   /** También espera a que el índice esté al día. */

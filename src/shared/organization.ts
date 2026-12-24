@@ -4,7 +4,8 @@ import { relocatePath } from './paths';
 import type { EntryKind } from './types';
 
 export interface Bookmark {
-  kind: EntryKind;
+  /** Un canvas cuenta como una nota: se abre igual. */
+  kind: Exclude<EntryKind, 'canvas'>;
   path: string;
 }
 

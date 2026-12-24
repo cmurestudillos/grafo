@@ -202,4 +202,28 @@ describe('consultas de enlaces', () => {
     const inserts = suggestLinks(index.view(), 'Inicio.md').map(({ insert }) => insert);
     expect(inserts).toEqual(['Repe', 'a/Repe', 'Sola', 'Sola|Apodo', 'foto.png']);
   });
+
+  it('actualiza las tarjetas de los canvas y los enlaces de sus textos, y lo deshace', async () => {
+    const canvas = (note: string, link: string): string =>
+      JSON.stringify({
+        nodes: [
+          { id: 'a', type: 'file', file: note, subpath: '#Uno', x: 0, y: 0, width: 1, height: 1 },
+          { id: 'b', type: 'text', text: `ver [[${link}|x]] y [[Nada]]`, propio: [1] },
+        ],
+        extra: true,
+      });
+    await write('ideas/Vieja.md', '# Uno');
+    await write('mapas/Mapa.canvas', canvas('ideas/Vieja.md', 'Vieja'));
+    await write('Roto.canvas', '{"nodes": [ideas/Vieja.md');
+
+    const { undoId, ...move } = await mover.move(root, 'ideas/Vieja.md', 'ideas/Nueva.md');
+    expect(move).toMatchObject({ updated: 1, skipped: [] });
+    expect(await read('mapas/Mapa.canvas')).toBe(canvas('ideas/Nueva.md', 'Nueva'));
+    expect(await read('Roto.canvas')).toBe('{"nodes": [ideas/Vieja.md');
+    await mover.undo(root, undoId ?? '');
+    expect(await read('mapas/Mapa.canvas')).toBe(canvas('ideas/Vieja.md', 'Vieja'));
+
+    await mover.move(root, 'ideas', 'otras');
+    expect(await read('mapas/Mapa.canvas')).toBe(canvas('otras/Vieja.md', 'Vieja'));
+  });
 });

@@ -62,6 +62,21 @@ export function MarkdownView({ text, path, onToggleTask }: Props) {
   );
 }
 
+/** Nota entera, o una parte, dentro de un canvas. `subpath` empieza por `#` o está vacío. */
+export function EmbeddedNote({ path, subpath }: { path: string; subpath: string }) {
+  const language = useAppStore((state) => state.settings?.language ?? 'es');
+  const { heading, block } = splitSubpath(subpath);
+  const context = useMemo(
+    () => ({ path, messages: messagesFor(language), ancestors: [], onToggleTask: null }),
+    [path, language],
+  );
+  return (
+    <Context.Provider value={context}>
+      <NoteEmbed path={path} heading={heading} block={block} />
+    </Context.Provider>
+  );
+}
+
 function Markdown({
   text,
   path,

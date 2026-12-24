@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { selectGraph, type GraphData, type ShownGraph } from '../../../shared/graph';
+import { DOCUMENT_EXTENSION } from '../../../shared/paths';
 import type { Messages } from '../../../shared/i18n';
 import { visiblePaths, type GraphKind } from '../../../shared/layout';
 import { wantsNewTab } from '../commands';
@@ -58,7 +59,7 @@ export default function GraphPane({ kind, messages }: Props) {
         onOpen: (path, event) => {
           const { openNote } = useAppStore.getState();
           const inNewTab = 'button' in event && wantsNewTab(event);
-          if (isNotePath(path)) void openNote(path, inNewTab);
+          if (DOCUMENT_EXTENSION.test(path)) void openNote(path, inNewTab);
           else void window.grafo.invoke('entry:reveal', path);
         },
       });
@@ -146,10 +147,6 @@ export default function GraphPane({ kind, messages }: Props) {
       </small>
     </section>
   );
-}
-
-function isNotePath(path: string): boolean {
-  return useAppStore.getState().vault?.notes.some((note) => note.path === path) ?? false;
 }
 
 /** Al día con el índice. `null` hasta la primera respuesta. */

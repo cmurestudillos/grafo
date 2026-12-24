@@ -2,8 +2,16 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { foldForFuzzy, fuzzyMatch } from '../../shared/fuzzy';
 import type { Messages } from '../../shared/i18n';
-import { isInside, noteNameOf, NOTE_EXTENSION, parentOf } from '../../shared/paths';
-import type { NoteAlias } from '../../shared/types';
+import type { IpcResult } from '../../shared/ipc';
+import { documentsOf } from '../../shared/tree';
+import {
+  baseNameOf,
+  DOCUMENT_EXTENSION,
+  isInside,
+  noteNameOf,
+  NOTE_EXTENSION,
+  parentOf,
+} from '../../shared/paths';
 import { availableCommands, labelOf, runCommand, shortcutOf, wantsNewTab } from './commands';
 import { useAppStore, type PaletteMode } from './store';
 
@@ -116,6 +124,7 @@ export function Palette({ mode, target, messages }: Props) {
     move: messages.moveToPlaceholder,
     attachments: messages.attachmentsPlaceholder,
     templates: messages.templatesPlaceholder,
+    card: messages.cardPlaceholder,
   }[mode];
 
   return (
@@ -171,7 +180,8 @@ export function Palette({ mode, target, messages }: Props) {
 
 function useCandidates(mode: PaletteMode, target: string | null, messages: Messages): Candidate[] {
   const vault = useAppStore((state) => state.vault);
-  const aliases = useAliases(mode === 'notes');
+  const aliases = useIndexed('index:aliases', mode === 'notes');
+  const attachments = useIndexed('index:attachments', mode === 'card');
 
   return useMemo(() => {
     const state = useAppStore.getState();
@@ -207,6 +217,23 @@ function useCandidates(mode: PaletteMode, target: string | null, messages: Messa
               },
             }),
           );
+      case 'card': {
+        // Un canvas ya cuenta como adjunto en el índice.
+        const notes = vault?.notes.map(({ path }) => path) ?? [];
+        return [...notes, ...attachments].map((path) =>
+          candidate(
+            {
+              id: path,
+              title: NOTE_EXTENSION.test(path) ? noteNameOf(path) : baseNameOf(path),
+              detail: parentOf(path),
+              run: () => {
+                state.requestCard(path);
+              },
+            },
+            path,
+          ),
+        );
+      }
       case 'templates': {
         const { templateFolder } = state.organization;
         return (vault?.notes ?? [])
@@ -223,10 +250,10 @@ function useCandidates(mode: PaletteMode, target: string | null, messages: Messa
       case 'notes': {
         const open = (path: string) => (inNewTab: boolean) =>
           void state.openNote(path, inNewTab).then(state.focusNote);
-        const notes = vault?.notes ?? [];
+        const notes = vault ? documentsOf(vault) : [];
         const existing = new Set(notes.map(({ path }) => path));
         // La abierta va al final de las recientes: lo normal es querer ir a otra.
-        const current = state.note?.path;
+        const current = state.file?.path;
         const recent = state.recentNotes.filter((path) => existing.has(path) && path !== current);
         const isRecent = new Set(recent);
         const others = notes.map(({ path }) => path).filter((path) => !isRecent.has(path));
@@ -234,7 +261,7 @@ function useCandidates(mode: PaletteMode, target: string | null, messages: Messa
           ...[...recent, ...others].map((path) =>
             candidate(
               { id: path, title: noteNameOf(path), detail: parentOf(path), run: open(path) },
-              path.replace(NOTE_EXTENSION, ''),
+              path.replace(DOCUMENT_EXTENSION, ''),
             ),
           ),
           ...aliases
@@ -250,22 +277,26 @@ function useCandidates(mode: PaletteMode, target: string | null, messages: Messa
         ];
       }
     }
-  }, [aliases, messages, mode, target, vault]);
+  }, [aliases, attachments, messages, mode, target, vault]);
 }
 
-function useAliases(isNeeded: boolean): NoteAlias[] {
-  const [aliases, setAliases] = useState<NoteAlias[]>([]);
+/** Lo que solo sabe el índice. Vacío hasta que responde. */
+function useIndexed<C extends 'index:aliases' | 'index:attachments'>(
+  channel: C,
+  isNeeded: boolean,
+): IpcResult<C> {
+  const [items, setItems] = useState<IpcResult<C>>([]);
   useEffect(() => {
     if (!isNeeded) return;
     let isCurrent = true;
-    void window.grafo.invoke('index:aliases').then((reply) => {
-      if (isCurrent && reply.ok) setAliases(reply.value);
+    void window.grafo.invoke(channel).then((reply) => {
+      if (isCurrent && reply.ok) setItems(reply.value);
     });
     return () => {
       isCurrent = false;
     };
-  }, [isNeeded]);
-  return aliases;
+  }, [channel, isNeeded]);
+  return items;
 }
 
 function filter(candidates: readonly Candidate[], text: string): Shown[] {

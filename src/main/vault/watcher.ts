@@ -1,15 +1,16 @@
 import { relative, sep } from 'node:path';
 import { watch } from 'chokidar';
-import { NOTE_EXTENSION } from '../../shared/paths';
+import { DOCUMENT_EXTENSION } from '../../shared/paths';
 
 /** Agrupa las ráfagas: sincronizar o descomprimir genera cientos de eventos seguidos. */
 const DEBOUNCE_MS = 100;
 
 export interface VaultChanges {
-  /** Se han creado, movido o borrado notas o carpetas. */
+  /** Se han creado, movido o borrado notas, canvas o carpetas. */
   structure: boolean;
+  /** Notas y canvas. */
   changedNotes: string[];
-  /** Han aparecido o desaparecido archivos que no son notas. */
+  /** Han aparecido o desaparecido otros archivos. */
   attachments: boolean;
 }
 
@@ -43,7 +44,7 @@ export function watchVault(
     const isFolderEvent = event === 'addDir' || event === 'unlinkDir';
     const path = toPath(absolute);
     if (isFolderEvent) structure = true;
-    else if (NOTE_EXTENSION.test(path)) {
+    else if (DOCUMENT_EXTENSION.test(path)) {
       if (event !== 'change') structure = true;
       changedNotes.add(path);
     } else if (event !== 'change') attachments = true;

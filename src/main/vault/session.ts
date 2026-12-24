@@ -1,4 +1,5 @@
 import { GrafoError } from '../../shared/errors';
+import { NOTE_EXTENSION } from '../../shared/paths';
 import type { NoteListing, VaultChange } from '../../shared/types';
 import { listNotes } from './listNotes';
 import { watchVault, type VaultChanges, type VaultWatcher } from './watcher';
@@ -71,7 +72,10 @@ export class VaultSession {
   #publish(root: string, { structure, changedNotes, attachments }: VaultChanges): void {
     this.#enqueue(async () => {
       if (this.#root !== root) return;
-      this.#index.sync(changedNotes, structure || attachments);
+      const notes = changedNotes.filter((path) => NOTE_EXTENSION.test(path));
+      if (notes.length > 0 || structure || attachments) {
+        this.#index.sync(notes, structure || attachments);
+      }
       if (!structure && changedNotes.length === 0) return;
       const listing = structure ? await listNotes(root) : null;
       this.#listeners.onChange({ listing, changedNotes });

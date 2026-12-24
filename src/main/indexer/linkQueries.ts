@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setImmediate } from 'node:timers/promises';
 import type Database from 'better-sqlite3';
+import { parseCanvas, rewriteCanvas, serializeCanvas } from '../../shared/canvas';
 import {
   createLinkResolver,
   isRelativePathTo,
@@ -12,7 +13,7 @@ import {
 } from '../../shared/links';
 import { contextOf, findMentions, mentionPattern } from '../../shared/mentions';
 import { parseNote } from '../../shared/parser';
-import { noteNameOf, parentOf, relocatePath } from '../../shared/paths';
+import { CANVAS_EXTENSION, noteNameOf, parentOf, relocatePath } from '../../shared/paths';
 import { linkTargetFor, rewriteLinks, type LinkEdit } from '../../shared/rewriteLinks';
 import type {
   Excerpt,
@@ -203,6 +204,14 @@ export function aliasesOf({ database }: Pick<IndexView, 'database'>): NoteAlias[
     .all();
 }
 
+/** Rutas de todo lo que no es una nota. */
+export function attachmentsOf({ database }: IndexView): string[] {
+  return database
+    .prepare<[], string>('SELECT path FROM files WHERE is_note = 0 ORDER BY path')
+    .pluck()
+    .all();
+}
+
 export function partsOf(
   { database, resolver }: IndexView,
   source: string,
@@ -223,9 +232,14 @@ export function partsOf(
 /**
  * Qué notas hay que reescribir para que cada enlace siga llevando al mismo archivo cuando `from`
  * pase a `to`. Cubre los enlaces a lo que se mueve, los relativos de las notas movidas y los que
- * por el cambio de nombre pasarían a apuntar a otra nota.
+ * por el cambio de nombre pasarían a apuntar a otra nota. En los canvas cambia además las rutas de
+ * las tarjetas.
  */
-export function planMove({ root, database }: IndexView, from: string, to: string): MovePlan {
+export function planMove(
+  { root, database, resolver }: IndexView,
+  from: string,
+  to: string,
+): MovePlan {
   const relocate = (path: string): string => relocatePath(path, from, to);
   const resolve = createLinkResolver({
     files: database.prepare<[], string>('SELECT path FROM files').pluck().all().map(relocate),
@@ -239,20 +253,25 @@ export function planMove({ root, database }: IndexView, from: string, to: string
     )
     .all();
 
-  const edits = new Map<string, { hash: string; edits: LinkEdit[] }>();
-  const skipped = new Set<string>();
-  for (const { kind, target, start, path, source, hash } of links) {
-    const link = { kind, target };
+  /** Cómo escribir el enlace tras mover. `undefined` si ya vale, `null` si no hay forma. */
+  const targetAfter = (link: LinkTarget, path: string, source: string) => {
     const wanted = relocate(path);
     const newSource = relocate(source);
     // Grafo encontraría igual muchos enlaces de Markdown por el final de su ruta, pero otras
     // aplicaciones no: si la ruta era correcta, tiene que seguir siéndolo.
     const breaksPath =
-      kind === 'markdown' &&
-      isRelativePathTo(path, target, source) &&
-      !isRelativePathTo(wanted, target, newSource);
-    if (!breaksPath && resolve(link, newSource) === wanted) continue;
-    const rewritten = linkTargetFor(wanted, newSource, link, resolve);
+      link.kind === 'markdown' &&
+      isRelativePathTo(path, link.target, source) &&
+      !isRelativePathTo(wanted, link.target, newSource);
+    if (!breaksPath && resolve(link, newSource) === wanted) return undefined;
+    return linkTargetFor(wanted, newSource, link, resolve);
+  };
+
+  const edits = new Map<string, { hash: string; edits: LinkEdit[] }>();
+  const skipped = new Set<string>();
+  for (const { kind, target, start, path, source, hash } of links) {
+    const rewritten = targetAfter({ kind, target }, path, source);
+    if (rewritten === undefined) continue;
     if (rewritten === null) {
       skipped.add(source);
       continue;
@@ -268,6 +287,28 @@ export function planMove({ root, database }: IndexView, from: string, to: string
     const text = content?.version === hash ? rewriteLinks(content.text, changes) : null;
     if (text === null) skipped.add(path);
     else rewrites.push({ path, version: hash, text });
+  }
+
+  for (const path of attachmentsOf({ root, database, resolver })) {
+    if (!CANVAS_EXTENSION.test(path)) continue;
+    const content = readText(root, path);
+    const canvas = content && parseCanvas(content.text);
+    if (!canvas) continue;
+    const rewriteText = (text: string): string => {
+      const changes: LinkEdit[] = [];
+      for (const link of parseNote(text).links) {
+        const destination = resolver(link, path);
+        const target = destination === null ? undefined : targetAfter(link, destination, path);
+        if (target === null) skipped.add(path);
+        else if (target !== undefined) changes.push({ start: link.start, target });
+      }
+      const rewritten = changes.length === 0 ? text : rewriteLinks(text, changes);
+      if (rewritten === null) skipped.add(path);
+      return rewritten ?? text;
+    };
+    const data = rewriteCanvas(canvas.data, { path: relocate, text: rewriteText });
+    if (data === canvas.data) continue;
+    rewrites.push({ path, version: content.version, text: serializeCanvas({ ...canvas, data }) });
   }
   return { rewrites, skipped: [...skipped] };
 }

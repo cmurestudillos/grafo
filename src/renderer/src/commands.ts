@@ -37,6 +37,8 @@ interface Command {
 
 const inVault = ({ vault }: AppState): boolean => vault !== null;
 const withNote = ({ note }: AppState): boolean => note !== null;
+/** Con una nota o un canvas. */
+const withFile = ({ file }: AppState): boolean => file !== null;
 const withTab = ({ layout }: AppState): boolean => activeTab(layout) !== null;
 /** Con una nota en la que hay un cursor: en modo lectura no lo hay. */
 const withCursor = ({ note, layout }: AppState): boolean =>
@@ -48,7 +50,7 @@ const folderOf = (target: Target | null): string => {
   return target.kind === 'folder' ? target.path : parentOf(target.path);
 };
 const pathOf = (state: AppState, target: Target | null): string | undefined =>
-  target?.path ?? state.note?.path;
+  target?.path ?? state.file?.path;
 
 const undoIdOf = ({ notice }: AppState): string | null =>
   notice?.kind === 'links-updated' ? notice.move.undoId : null;
@@ -126,10 +128,11 @@ const COMMANDS: Record<CommandId, Command> = {
     },
   },
   'toggle-bookmark': {
-    isAvailable: withNote,
+    isAvailable: withFile,
     run: (state, target) => {
       const path = pathOf(state, target);
-      if (path !== undefined) state.toggleBookmark({ kind: target?.kind ?? 'note', path });
+      if (path === undefined) return;
+      state.toggleBookmark({ kind: target?.kind === 'folder' ? 'folder' : 'note', path });
     },
   },
   'show-files': {
@@ -143,25 +146,29 @@ const COMMANDS: Record<CommandId, Command> = {
     isAvailable: inVault,
     run: (state, target) => state.createEntry('note', folderOf(target)),
   },
+  'new-canvas': {
+    isAvailable: inVault,
+    run: (state, target) => state.createEntry('canvas', folderOf(target)),
+  },
   'new-folder': {
     isAvailable: inVault,
     run: (state, target) => state.createEntry('folder', folderOf(target)),
   },
   'rename-entry': {
-    isAvailable: withNote,
+    isAvailable: withFile,
     run: (state, target) => {
       const path = pathOf(state, target);
       if (path !== undefined) state.startRenaming(path);
     },
   },
   'move-entry': {
-    isAvailable: withNote,
+    isAvailable: withFile,
     run: (state, target) => {
       state.openPalette('move', pathOf(state, target));
     },
   },
   'trash-entry': {
-    isAvailable: withNote,
+    isAvailable: withFile,
     run: (state, target) => {
       const path = pathOf(state, target);
       return path === undefined ? undefined : state.trashEntry(path);
@@ -176,8 +183,8 @@ const COMMANDS: Record<CommandId, Command> = {
   },
   'save-note': {
     shortcut: 'Mod+S',
-    isAvailable: withNote,
-    run: (state) => (state.note ? state.retrySave(state.note.path) : undefined),
+    isAvailable: withFile,
+    run: (state) => (state.file ? state.retrySave(state.file.path) : undefined),
   },
   'go-back': {
     shortcut: { mac: 'Mod+Alt+ArrowLeft', other: 'Alt+ArrowLeft' },
@@ -206,11 +213,11 @@ const COMMANDS: Record<CommandId, Command> = {
     run: (state) => state.cycleTab(-1).then(state.focusNote),
   },
   'split-right': {
-    isAvailable: withNote,
+    isAvailable: withFile,
     run: (state) => state.split('right').then(state.focusNote),
   },
   'split-down': {
-    isAvailable: withNote,
+    isAvailable: withFile,
     run: (state) => state.split('bottom').then(state.focusNote),
   },
   'next-pane': {

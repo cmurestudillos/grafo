@@ -38,12 +38,19 @@ describe('availableCommands', () => {
 
   it('no hay dos acciones con el mismo nombre', () => {
     const state = useAppStore.getState();
-    const vault = { path: '/b', name: 'b', notes: [], folders: [], unreadableFolders: [] };
+    const vault = {
+      path: '/b',
+      name: 'b',
+      notes: [],
+      canvases: [],
+      folders: [],
+      unreadableFolders: [],
+    };
     const note = {
       ...{ path: 'a.md', text: '', revision: 0 },
       ...{ status: 'saved' as const, conflict: null },
     };
-    const ids = availableCommands({ ...state, vault, note });
+    const ids = availableCommands({ ...state, vault, note, file: note });
     expect(ids).toContain('move-entry');
     for (const messages of [es, en]) {
       const labels = ids.map((id) => labelOf(id, messages));

@@ -39,11 +39,13 @@ import {
   type Bookmark,
   type Organization,
 } from '../../shared/organization';
+import { documentsOf } from '../../shared/tree';
 import { dailyNotePath, fillTemplate } from '../../shared/templates';
 import {
+  CANVAS_EXTENSION,
+  DOCUMENT_EXTENSION,
   foldCase,
   isInside,
-  NOTE_EXTENSION,
   noteNameOf,
   parentOf,
   relocatePath,
@@ -83,7 +85,7 @@ export type Jump = Subpath | { line: number };
 const MAX_ATTACHMENT_BYTES = 100 * 1024 * 1024;
 
 /** Lo que se elige en la ventana de búsqueda rápida. */
-export type PaletteMode = 'notes' | 'commands' | 'move' | 'attachments' | 'templates';
+export type PaletteMode = 'notes' | 'commands' | 'move' | 'attachments' | 'templates' | 'card';
 
 export type SidebarView = 'files' | 'search' | 'tags' | 'bookmarks';
 export type PanelView = 'links' | 'outline';
@@ -105,9 +107,11 @@ export interface AppState {
   error: ErrorCode | null;
   notice: Notice | null;
   layout: Layout;
-  /** Notas cargadas, por su ruta: las visibles y las que no se han podido guardar. */
+  /** Notas y canvas cargados, por su ruta: las visibles y las que no se han podido guardar. */
   notes: ReadonlyMap<string, NoteState>;
-  /** Nota visible en el panel activo. */
+  /** Nota o canvas visible en el panel activo. */
+  file: NoteState | null;
+  /** Lo mismo, si es una nota. */
   note: NoteState | null;
   /** Parte de la nota a la que hay que ir en cuanto se vea esa entrada del historial. */
   jump: { entry: string; to: Jump } | null;
@@ -127,6 +131,8 @@ export interface AppState {
   /** Si se ve la configuración de notas diarias y plantillas. */
   isConfiguring: boolean;
   editorRequest: EditorRequest | null;
+  /** Archivo que el canvas del panel activo debe añadir como tarjeta. */
+  cardRequest: string | null;
   /** Fila del árbol que debe quedar a la vista al mostrarlo. */
   revealed: string | null;
   searchText: string;
@@ -187,6 +193,7 @@ export interface AppState {
   insertTemplate: (path: string) => Promise<void>;
   requestProperty: (name: string) => void;
   editorRequestDone: () => void;
+  requestCard: (path: string | null) => void;
   reportSkippedProperties: () => void;
   showSearch: () => void;
   setSearchText: (text: string) => void;
@@ -259,12 +266,13 @@ export const useAppStore = create<AppState>()((set, get) => {
       return;
     }
     const notes = new Map([...sessions].map((session) => [session.state.path, session.state]));
-    const note = notes.get(entryOf(activeTab(layout))?.path ?? '') ?? null;
+    const file = notes.get(entryOf(activeTab(layout))?.path ?? '') ?? null;
+    const note = file !== null && CANVAS_EXTENSION.test(file.path) ? null : file;
     const { recentNotes } = state;
-    set({ layout, notes, note });
-    if (note !== null && note.path !== recentNotes[0]) {
-      const others = recentNotes.filter((path) => path !== note.path);
-      set({ recentNotes: [note.path, ...others].slice(0, MAX_RECENT_NOTES) });
+    set({ layout, notes, file, note });
+    if (file !== null && file.path !== recentNotes[0]) {
+      const others = recentNotes.filter((path) => path !== file.path);
+      set({ recentNotes: [file.path, ...others].slice(0, MAX_RECENT_NOTES) });
     }
   }
 
@@ -376,7 +384,7 @@ export const useAppStore = create<AppState>()((set, get) => {
   async function pruneMissing(): Promise<void> {
     const { vault } = get();
     if (!vault) return;
-    const existing = new Set(vault.notes.map(({ path }) => path));
+    const existing = new Set(documentsOf(vault).map(({ path }) => path));
     await change((layout) =>
       pruneNotes(
         layout,
@@ -397,7 +405,7 @@ export const useAppStore = create<AppState>()((set, get) => {
   async function restoreLayout(vault: OpenedVault): Promise<void> {
     const reply = await window.grafo.invoke('layout:load');
     const saved = (reply.ok ? reply.value : null) ?? emptyLayout();
-    const existing = new Set(vault.notes.map(({ path }) => path));
+    const existing = new Set(documentsOf(vault).map(({ path }) => path));
     const layout = pruneNotes(saved, (path) => existing.has(path));
     await change(() => layout);
   }
@@ -526,6 +534,7 @@ export const useAppStore = create<AppState>()((set, get) => {
     notice: null,
     layout: emptyLayout(),
     notes: new Map(),
+    file: null,
     note: null,
     jump: null,
     focusRequested: false,
@@ -538,6 +547,7 @@ export const useAppStore = create<AppState>()((set, get) => {
     organization: DEFAULT_ORGANIZATION,
     isConfiguring: false,
     editorRequest: null,
+    cardRequest: null,
     revealed: null,
     searchText: '',
     searchRequest: 0,
@@ -582,6 +592,7 @@ export const useAppStore = create<AppState>()((set, get) => {
         indexStatus: null,
         error: null,
         notice: null,
+        file: null,
         note: null,
         expanded: new Set(),
         renaming: null,
@@ -590,6 +601,7 @@ export const useAppStore = create<AppState>()((set, get) => {
         organization: DEFAULT_ORGANIZATION,
         isConfiguring: false,
         editorRequest: null,
+        cardRequest: null,
         revealed: null,
         searchText: '',
         recentNotes: [],
@@ -680,7 +692,7 @@ export const useAppStore = create<AppState>()((set, get) => {
         applyListing(change.listing);
         expand(parentOf(change.path));
         await get().openNote(change.path, inNewTab);
-      } else if (NOTE_EXTENSION.test(path)) {
+      } else if (DOCUMENT_EXTENSION.test(path)) {
         if (!(await get().openNote(path, inNewTab))) return;
         if (heading !== null || block !== null) jumpTo(path, { heading, block });
       } else {
@@ -697,7 +709,7 @@ export const useAppStore = create<AppState>()((set, get) => {
     },
     focusNote: () => {
       // Si mientras tanto se ha abierto la paleta, lo que se escribe es para ella.
-      set(({ note, palette }) => ({ focusRequested: note !== null && palette === null }));
+      set(({ file, palette }) => ({ focusRequested: file !== null && palette === null }));
     },
     noteFocused: () => {
       set({ focusRequested: false });
@@ -775,6 +787,9 @@ export const useAppStore = create<AppState>()((set, get) => {
     editorRequestDone: () => {
       set({ editorRequest: null });
     },
+    requestCard: (cardRequest) => {
+      set({ cardRequest });
+    },
     reportSkippedProperties: () => {
       set({ notice: { kind: 'properties-skipped', name: '' } });
     },
@@ -831,7 +846,7 @@ export const useAppStore = create<AppState>()((set, get) => {
       applyListing(change.listing);
       expand(folder);
       set({ sidebar: 'files', renaming: { path: change.path, isNew: true } });
-      if (kind === 'note') await get().openNote(change.path);
+      if (kind !== 'folder') await get().openNote(change.path);
     },
     startRenaming: (path) => {
       // El nombre se escribe en su fila del árbol, que tiene que estar a la vista.
@@ -877,7 +892,7 @@ export const useAppStore = create<AppState>()((set, get) => {
       const disconnect = [
         window.grafo.on('vault:changed', ({ listing, changedNotes }) => {
           if (listing) applyListing(listing);
-          const existing = listing && new Set(listing.notes.map(({ path }) => path));
+          const existing = listing && new Set(documentsOf(listing).map(({ path }) => path));
           for (const session of sessions) {
             const { path } = session.state;
             if (existing?.has(path) === false || changedNotes.includes(path)) {

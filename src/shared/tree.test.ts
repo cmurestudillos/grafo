@@ -10,18 +10,25 @@ describe('visibleRows', () => {
       { path: 'a/nota.md', name: 'nota', folder: 'a' },
       { path: 'raíz.md', name: 'raíz', folder: '' },
     ],
-    unreadableFolders: [],
+    canvases: [{ path: 'mapa.canvas', name: 'mapa', folder: '' }],
   });
   const paths = (...expanded: string[]) =>
     visibleRows(index, new Set(expanded)).map((row) => `${row.depth}:${row.path}`);
 
   it('muestra la raíz con las carpetas primero, también las vacías', () => {
-    expect(paths()).toEqual(['0:a', '0:vacía', '0:raíz.md']);
+    expect(paths()).toEqual(['0:a', '0:vacía', '0:mapa.canvas', '0:raíz.md']);
   });
 
   it('despliega solo lo que está abierto', () => {
-    expect(paths('a')).toEqual(['0:a', '1:a/b', '1:a/nota.md', '0:vacía', '0:raíz.md']);
-    expect(paths('a/b')).toEqual(['0:a', '0:vacía', '0:raíz.md']);
+    expect(paths('a')).toEqual([
+      '0:a',
+      '1:a/b',
+      '1:a/nota.md',
+      '0:vacía',
+      '0:mapa.canvas',
+      '0:raíz.md',
+    ]);
+    expect(paths('a/b')).toEqual(['0:a', '0:vacía', '0:mapa.canvas', '0:raíz.md']);
     expect(paths('a', 'a/b')).toContain('2:a/b/honda.md');
   });
 });

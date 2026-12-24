@@ -12,7 +12,7 @@ import {
   type IpcResult,
 } from '../shared/ipc';
 import { newNotePath } from '../shared/links';
-import { baseNameOf, noteNameOf } from '../shared/paths';
+import { baseNameOf, NOTE_EXTENSION, noteNameOf } from '../shared/paths';
 import type { EntryChange, EntryMove, OpenedVault, VaultChange } from '../shared/types';
 import { loadWebImage } from './images';
 import { Indexer } from './indexer/indexer';
@@ -185,7 +185,8 @@ export function registerIpc(
     'note:save': (_window, path, text, expected) =>
       session.run(async (root) => {
         const result = await saveNote(root, path, text, expected);
-        if (result.status === 'saved') indexer.sync([path], false);
+        // El índice solo lee las notas: de un canvas le basta con saber que existe.
+        if (result.status === 'saved' && NOTE_EXTENSION.test(path)) indexer.sync([path], false);
         return result;
       }),
     'note:save-copy': (_window, path, text) => {
@@ -198,7 +199,11 @@ export function registerIpc(
     },
     'entry:create': (_window, kind, folder) => {
       const messages = messagesFor(settings.current.language);
-      const name = kind === 'note' ? messages.untitledNote : messages.untitledFolder;
+      const name = {
+        note: messages.untitledNote,
+        canvas: messages.untitledCanvas,
+        folder: messages.untitledFolder,
+      }[kind];
       return change((root) => createEntry(root, kind, folder, name));
     },
     'entry:rename': (_window, path, name) =>
@@ -304,6 +309,7 @@ export function registerIpc(
       }),
     'index:aliases': async () => (await indexer.ask('aliases')) ?? [],
     'index:tags': async () => (await indexer.ask('tags')) ?? [],
+    'index:attachments': async () => (await indexer.ask('attachments')) ?? [],
     'search:notes': async (_window, text) => {
       const results = await indexer.search(text);
       if (results === null) throw new GrafoError('index-not-ready');
