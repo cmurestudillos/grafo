@@ -56,3 +56,7 @@ Con `GRAFO_APP=<ejecutable>`, Playwright y `scripts/bench.mjs` usan una aplicaci
 - Plugins: [`docs/plugins.md`](docs/plugins.md)
 - Especificación y decisiones: [`SPEC.md`](SPEC.md)
 - Estado del proyecto: [`PLAN.md`](PLAN.md)
+
+## Licencia
+
+[MIT](LICENSE)

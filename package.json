@@ -83,5 +83,6 @@
     "katex": "$katex"
   },
   "homepage": "https://github.com/cmurestudillos/grafo",
-  "author": "Carlos Mur"
+  "author": "Carlos Mur",
+  "license": "MIT"
 }

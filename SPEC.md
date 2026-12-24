@@ -371,3 +371,4 @@ Acordadas en la fase 12, el 2026-12-24:
 - **Web y releases:** mismos criterios que los otros repositorios del usuario (`hype-terminal`,
   `test-runner`): web en `docs/`, borrador de release con título «Grafo: vX.Y.Z» e identificador
   `com.cmurestudillos.grafo`. Motivo: petición del usuario.
+- **Licencia:** MIT. Motivo: elección del usuario, como en sus otros repositorios.
