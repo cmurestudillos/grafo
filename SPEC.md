@@ -368,3 +368,6 @@ Acordadas en la fase 12, el 2026-12-24:
   por tramos. Las demás siguen como estaban, sin esperas.
 - **Dependencias:** en `dependencies` solo va lo que usa el proceso main, que es lo que se empaqueta.
   Lo de la interfaz va compilado y está en `devDependencies`.
+- **Web y releases:** mismos criterios que los otros repositorios del usuario (`hype-terminal`,
+  `test-runner`): web en `docs/`, borrador de release con título «Grafo: vX.Y.Z» e identificador
+  `com.cmurestudillos.grafo`. Motivo: petición del usuario.

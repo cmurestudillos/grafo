@@ -1,4 +1,4 @@
-appId: app.grafo
+appId: com.cmurestudillos.grafo
 productName: Grafo
 directories:
   output: dist
@@ -14,7 +14,7 @@ files:
 npmRebuild: false
 asarUnpack:
   - '**/*.node'
-artifactName: ${productName}-${version}-${os}-${arch}.${ext}
+artifactName: ${productName}-${version}-${arch}.${ext}
 # Nunca se publica desde aquí: los instaladores se quedan en `dist`.
 publish: null
 
@@ -22,7 +22,6 @@ mac:
   category: public.app-category.productivity
   target:
     - { target: dmg, arch: [arm64, x64] }
-    - { target: zip, arch: [arm64, x64] }
   # Firma local, sin certificado: Apple Silicon no abre nada sin firmar. Para distribuirla sin
   # avisos hacen falta un certificado de Apple, `hardenedRuntime: true` y `notarize: true`.
   identity: '-'
@@ -41,12 +40,16 @@ win:
     - package.json
     - '!node_modules/better-sqlite3/prebuilds/{linux,darwin}*'
 nsis:
+  artifactName: ${productName}-Setup-${version}.${ext}
   oneClick: false
   allowToChangeInstallationDirectory: true
   # Desinstalar no borra los ajustes, el historial ni las copias.
   deleteAppDataOnUninstall: false
 
 linux:
+  artifactName: ${productName}-${version}.${ext}
+  # Un tamaño por archivo: los escritorios no buscan el de 1024.
+  icon: build/icons
   category: Office
   # El escritorio agrupa las ventanas con el icono de la aplicación.
   syncDesktopName: true

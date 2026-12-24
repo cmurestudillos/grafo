@@ -1,20 +1,29 @@
 # Grafo
 
+<img src="build/icon.png" alt="" width="128" />
+
 Aplicación de escritorio para gestionar conocimiento en archivos Markdown locales. Tus notas son
 archivos `.md` normales en una carpeta tuya: funciona sin conexión y sin cuenta, y es compatible
 con la sintaxis de Obsidian.
 
+**Web y descargas:** https://cmurestudillos.github.io/grafo/
+
+![Grafo con una nota abierta](docs/assets/screenshots/01-nota.png)
+
+| Grafo                                          | Canvas                                           |
+| ---------------------------------------------- | ------------------------------------------------ |
+| ![Grafo](docs/assets/screenshots/02-grafo.png) | ![Canvas](docs/assets/screenshots/03-canvas.png) |
+
 ## Instalar
 
-Los instaladores se crean con `npm run dist` y quedan en `dist/`. También los crea GitHub Actions
-con cada push a `main`: están en la ejecución, en «Artifacts».
+Descarga el archivo de tu sistema desde la web o desde «Releases».
 
-| Sistema               | Archivo                                     |
-| --------------------- | ------------------------------------------- |
-| macOS (Apple Silicon) | `Grafo-<versión>-mac-arm64.dmg`             |
-| macOS (Intel)         | `Grafo-<versión>-mac-x64.dmg`               |
-| Windows               | `Grafo-<versión>-win-x64.exe`               |
-| Linux                 | `Grafo-<versión>-linux-*.AppImage` o `.deb` |
+| Sistema               | Archivo                             |
+| --------------------- | ----------------------------------- |
+| macOS (Apple Silicon) | `Grafo-<versión>-arm64.dmg`         |
+| macOS (Intel)         | `Grafo-<versión>-x64.dmg`           |
+| Windows               | `Grafo-Setup-<versión>.exe`         |
+| Linux                 | `Grafo-<versión>.AppImage` o `.deb` |
 
 Los instaladores no llevan un certificado de firma. Si te fías de su origen, la primera vez:
 
@@ -39,7 +48,7 @@ npm run dev       # aplicación con recarga
 npm test          # tests unitarios
 npm run test:e2e  # tests de la aplicación completa
 npm run bench     # mide la aplicación con 10.000 notas
-npm run dist      # instaladores para este sistema
+npm run dist      # instaladores para este sistema, en dist/
 ```
 
 Con `GRAFO_APP=<ejecutable>`, Playwright y `scripts/bench.mjs` usan una aplicación empaquetada.

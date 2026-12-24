@@ -103,6 +103,8 @@ Terminada cuando: un plugin de ejemplo registra un comando, una vista y un post-
 - [x] electron-builder para macOS, Windows y Linux
 - [x] Instalador de macOS (Apple Silicon) comprobado: e2e y mediciones con la aplicación instalada
 - [x] GitHub Actions: tests e instaladores en los tres sistemas; con un tag `v*`, borrador de release
+- [x] Icono en todos los tamaños que buscan los escritorios de Linux
+- [x] Web del proyecto en `docs/` (GitHub Pages), con descargas de la última release
 - [ ] Primera ejecución de GitHub Actions en verde en macOS, Windows y Linux (tras el push del usuario)
 
 Decisiones pendientes: ninguna. Están en `SPEC.md`.

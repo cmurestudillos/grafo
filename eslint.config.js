@@ -20,6 +20,19 @@ export default defineConfig(
     },
   },
   {
+    // La web del proyecto: un script de navegador, sin módulos.
+    files: ['docs/assets/js/*.js'],
+    languageOptions: {
+      globals: {
+        document: 'readonly',
+        fetch: 'readonly',
+        localStorage: 'readonly',
+        navigator: 'readonly',
+        window: 'readonly',
+      },
+    },
+  },
+  {
     files: ['scripts/**/*.mjs'],
     languageOptions: {
       globals: { console: 'readonly', performance: 'readonly', process: 'readonly' },

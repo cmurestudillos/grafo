@@ -44,7 +44,8 @@ Usa Node 22.16.0 (`nvm use`). Vitest no admite Node 23.
 - `src/preload`: puente mínimo; expone `window.grafo`
 - `src/renderer`: interfaz React; no importa `electron` ni módulos de Node
 - `e2e`: tests de la aplicación completa
-- `scripts`: bóveda sintética y mediciones
+- `scripts`: bóveda sintética, mediciones y capturas de la web
+- `docs/index.html`, `docs/assets`: web del proyecto (GitHub Pages)
 - `electron-builder.yml`, `build/`, `.github/workflows`: empaquetado, icono y CI
 - `examples/plugins`, `docs/plugins.md`: plugin de ejemplo y API de plugins
 

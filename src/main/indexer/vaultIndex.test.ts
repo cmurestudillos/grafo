@@ -62,8 +62,9 @@ function dump(target = file): unknown {
 
 const destinations = (): unknown[] =>
   query(
-    `SELECT links.target, files.path FROM links LEFT JOIN files ON files.id = target_id
-     ORDER BY source_id, start`,
+    // Por ruta: los identificadores dependen de qué nota se lee antes, y eso cambia con el sistema.
+    `SELECT links.target, files.path FROM links JOIN files AS source ON source.id = source_id
+     LEFT JOIN files ON files.id = target_id ORDER BY source.path, start`,
   ).map((row) => Object.values(row as Record<string, unknown>));
 
 /** El índice incremental tiene que ser igual a uno creado desde cero. */

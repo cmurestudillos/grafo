@@ -1,0 +1,678 @@
+<!doctype html>
+<html lang="es" data-theme="auto">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Grafo — Notas en Markdown, enlazadas y tuyas</title>
+    <meta
+      name="description"
+      content="Aplicación de escritorio para escribir, conectar y encontrar notas en Markdown. Sobre una carpeta tuya, sin conexión y sin cuenta. Para Windows, macOS y Linux."
+    />
+    <meta name="color-scheme" content="light dark" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src https://api.github.com"
+    />
+    <link rel="icon" href="assets/icons/icon.png" />
+    <link rel="stylesheet" href="assets/css/styles.css" />
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Grafo — Notas en Markdown, enlazadas y tuyas" />
+    <meta
+      property="og:description"
+      content="Escribe, conecta y encuentra tus notas en Markdown, sobre una carpeta tuya, sin conexión y sin cuenta."
+    />
+    <meta
+      property="og:image"
+      content="https://cmurestudillos.github.io/grafo/assets/screenshots/01-nota.png"
+    />
+    <meta property="og:url" content="https://cmurestudillos.github.io/grafo/" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Saltar al contenido</a>
+
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="brand" href="#/">
+          <img src="assets/icons/icon.png" alt="" width="32" height="32" />
+          <span>Grafo</span>
+        </a>
+
+        <button
+          class="nav-toggle"
+          id="navToggle"
+          aria-expanded="false"
+          aria-controls="siteNav"
+          aria-label="Abrir menú"
+        >
+          <span></span><span></span><span></span>
+        </button>
+
+        <nav class="site-nav" id="siteNav" aria-label="Navegación principal">
+          <a href="#/" data-route-link="/">Inicio</a>
+          <a href="#/caracteristicas" data-route-link="/caracteristicas">Características</a>
+          <a href="#/capturas" data-route-link="/capturas">Capturas</a>
+          <a href="#/descargas" data-route-link="/descargas">Descargas</a>
+          <a href="#/documentacion" data-route-link="/documentacion">Documentación</a>
+          <a class="nav-cta" href="https://github.com/cmurestudillos/grafo" rel="noopener"
+            >GitHub</a
+          >
+          <button
+            class="theme-toggle"
+            id="themeToggle"
+            aria-label="Cambiar tema"
+            title="Cambiar tema"
+          >
+            <span aria-hidden="true">🌗</span>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main">
+      <!-- INICIO -->
+      <section class="view" data-route="/">
+        <div class="hero">
+          <div class="container hero-inner">
+            <div class="hero-copy">
+              <p class="eyebrow">
+                <span class="dot"></span> Gratis · Sin cuenta · <span id="heroVersion">v0.1.0</span>
+              </p>
+              <h1>Tus notas, enlazadas y en tu disco</h1>
+              <p class="lead">
+                Grafo es una aplicación de escritorio para escribir, conectar y encontrar notas en
+                Markdown. Trabaja sobre una carpeta tuya, funciona sin conexión y entiende la
+                sintaxis de Obsidian.
+              </p>
+              <div class="hero-actions">
+                <a class="btn btn-primary btn-lg" id="heroDownload" href="#/descargas"
+                  >⬇ Descargar gratis</a
+                ><a class="btn btn-ghost btn-lg" href="#/capturas">Ver capturas</a>
+              </div>
+              <p class="hero-meta" id="heroMeta">
+                Windows · macOS · Linux — sin registro, sin telemetría
+              </p>
+            </div>
+            <figure class="hero-shot">
+              <img
+                src="assets/screenshots/01-nota.png"
+                alt="Grafo con una nota abierta: propiedades, enlaces, un callout y una lista de tareas"
+                width="1280"
+                height="800"
+                loading="eager"
+              />
+            </figure>
+          </div>
+        </div>
+        <div class="container">
+          <ul class="stat-row">
+            <li><strong>.md</strong><span>archivos normales</span></li>
+            <li><strong>3</strong><span>sistemas operativos</span></li>
+            <li><strong>10.000</strong><span>notas sin esperas</span></li>
+            <li><strong>0</strong><span>cuentas y servidores</span></li>
+          </ul>
+          <h2 class="section-title">Cómo funciona</h2>
+          <ol class="steps">
+            <li>
+              <span class="step-num">1</span>
+              <h3>Abre una carpeta</h3>
+              <p>
+                Elige una carpeta con notas o crea una vacía. Es tu bóveda: Grafo lee los
+                <code>.md</code> que haya dentro, sin importarlos ni moverlos.
+              </p>
+            </li>
+            <li>
+              <span class="step-num">2</span>
+              <h3>Escribe y enlaza</h3>
+              <p>
+                Escribe <code>[[</code> para enlazar otra nota. Si aún no existe, un clic en el
+                enlace la crea.
+              </p>
+            </li>
+            <li>
+              <span class="step-num">3</span>
+              <h3>Encuentra el hilo</h3>
+              <p>
+                Sigue los enlaces entrantes, busca con <kbd>Ctrl+Mayús+F</kbd> o abre el grafo con
+                <kbd>Ctrl+G</kbd>.
+              </p>
+            </li>
+          </ol>
+          <div class="cta-band">
+            <div>
+              <h2>Empieza con las notas que ya tienes</h2>
+              <p>Instaladores para Windows, macOS y Linux. Todo funciona en local.</p>
+            </div>
+            <a class="btn btn-primary btn-lg" href="#/descargas">Ir a descargas</a>
+          </div>
+        </div>
+      </section>
+      <!-- CARACTERÍSTICAS -->
+      <section class="view" data-route="/caracteristicas">
+        <div class="container">
+          <h1 class="page-title">Características</h1>
+          <p class="page-lead">
+            Lo necesario para escribir, conectar y encontrar tus notas, sin salir de tu equipo.
+          </p>
+          <div class="card-grid">
+            <article class="card">
+              <span class="card-icon">📄</span>
+              <h3>Archivos tuyos</h3>
+              <p>
+                Cada nota es un <code>.md</code> en una carpeta de tu disco. Puedes abrirla con
+                cualquier editor, copiarla o sincronizarla. El índice de Grafo se puede borrar: se
+                regenera solo.
+              </p>
+            </article>
+            <article class="card">
+              <span class="card-icon">🔗</span>
+              <h3>Enlaces que no se rompen</h3>
+              <p>
+                Escribe <code>[[</code> y elige la nota. Al renombrar o mover una, Grafo actualiza
+                los enlaces de las demás, con copia previa y botón para deshacer.
+              </p>
+            </article>
+            <article class="card">
+              <span class="card-icon">↩️</span>
+              <h3>Enlaces entrantes</h3>
+              <p>
+                Un panel muestra qué notas enlazan con la que lees y cuáles la mencionan sin
+                enlazarla.
+              </p>
+            </article>
+            <article class="card">
+              <span class="card-icon">✍️</span>
+              <h3>Tres formas de ver una nota</h3>
+              <p>
+                Vista previa en vivo, modo fuente y lectura. Con tablas, tareas, callouts, código,
+                fórmulas de KaTeX y diagramas de Mermaid.
+              </p>
+            </article>
+            <article class="card">
+              <span class="card-icon">🕸️</span>
+              <h3>Grafo de notas</h3>
+              <p>
+                El de toda la bóveda o solo lo que rodea a la nota abierta. Con filtros, colores por
+                tag o carpeta y fuerzas ajustables.
+              </p>
+            </article>
+            <article class="card">
+              <span class="card-icon">🔍</span>
+              <h3>Búsqueda</h3>
+              <p>
+                Palabras, frases exactas y expresiones regulares, con filtros como
+                <code>tag:</code>, <code>path:</code> o <code>line:</code>.
+              </p>
+            </article>
+            <article class="card">
+              <span class="card-icon">🎨</span>
+              <h3>Canvas</h3>
+              <p>
+                Tarjetas de texto, notas, imágenes y enlaces en un tablero, unidas con flechas. En
+                el formato abierto JSON Canvas.
+              </p>
+            </article>
+            <article class="card">
+              <span class="card-icon">🪟</span>
+              <h3>Pestañas y paneles</h3>
+              <p>
+                Divide la ventana, arrastra pestañas y ten la misma nota en dos paneles. Al volver,
+                todo sigue en su sitio.
+              </p>
+            </article>
+            <article class="card">
+              <span class="card-icon">🗂️</span>
+              <h3>Todo en orden</h3>
+              <p>
+                Propiedades editables, tags anidados, marcadores, esquema de la nota, notas diarias
+                y plantillas.
+              </p>
+            </article>
+            <article class="card">
+              <span class="card-icon">🕰️</span>
+              <h3>Historial de versiones</h3>
+              <p>
+                Grafo guarda versiones de tus notas mientras escribes. Puedes recuperar una
+                anterior, incluso de una nota borrada.
+              </p>
+            </article>
+            <article class="card">
+              <span class="card-icon">🧩</span>
+              <h3>Plugins con permisos</h3>
+              <p>
+                Añaden acciones, vistas y cambios en la lectura. Se ejecutan aislados, sin internet
+                ni disco, y tú decides si leen o cambian notas.
+              </p>
+            </article>
+            <article class="card">
+              <span class="card-icon">⚡</span>
+              <h3>Rápida con miles de notas</h3>
+              <p>
+                Probada con 10.000 notas: en un Mac con Apple Silicon, buscar tarda menos de 50 ms.
+              </p>
+            </article>
+          </div>
+          <h2 class="section-title">Atajos de teclado</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Atajo</th>
+                  <th>Acción</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><kbd>Ctrl+O</kbd></td>
+                  <td>Ir a una nota</td>
+                </tr>
+                <tr>
+                  <td><kbd>Ctrl+P</kbd></td>
+                  <td>Ver todas las acciones</td>
+                </tr>
+                <tr>
+                  <td><kbd>Ctrl+N</kbd></td>
+                  <td>Nota nueva</td>
+                </tr>
+                <tr>
+                  <td><kbd>Ctrl+Mayús+F</kbd></td>
+                  <td>Buscar en todas las notas</td>
+                </tr>
+                <tr>
+                  <td><kbd>Ctrl+Mayús+D</kbd></td>
+                  <td>Abrir la nota de hoy</td>
+                </tr>
+                <tr>
+                  <td><kbd>Ctrl+G</kbd> · <kbd>Ctrl+Mayús+G</kbd></td>
+                  <td>Grafo · grafo local de la nota</td>
+                </tr>
+                <tr>
+                  <td><kbd>Ctrl+T</kbd> · <kbd>Ctrl+W</kbd></td>
+                  <td>Abrir · cerrar una pestaña</td>
+                </tr>
+                <tr>
+                  <td><kbd>Ctrl+Tab</kbd> · <kbd>Ctrl+Mayús+Tab</kbd></td>
+                  <td>Pestaña siguiente · anterior</td>
+                </tr>
+                <tr>
+                  <td><kbd>Alt+←</kbd> · <kbd>Alt+→</kbd></td>
+                  <td>Atrás · adelante</td>
+                </tr>
+                <tr>
+                  <td><kbd>Ctrl</kbd>+clic</td>
+                  <td>Abrir en una pestaña nueva</td>
+                </tr>
+                <tr>
+                  <td><kbd>Ctrl+,</kbd></td>
+                  <td>Ajustes</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="muted small">
+            En macOS se usa <kbd>⌘</kbd> en lugar de <kbd>Ctrl</kbd>, salvo <kbd>Ctrl+Tab</kbd>.
+            Atrás y adelante son <kbd>⌥⌘←</kbd> y <kbd>⌥⌘→</kbd>. Casi todos se pueden cambiar en
+            los ajustes.
+          </p>
+        </div>
+      </section>
+      <!-- CAPTURAS -->
+      <section class="view" data-route="/capturas">
+        <div class="container">
+          <h1 class="page-title">Capturas</h1>
+          <p class="page-lead">
+            Capturas reales de la aplicación con una bóveda de ejemplo sobre un huerto. Haz clic
+            para ampliar.
+          </p>
+          <div class="gallery" id="gallery">
+            <figure class="shot">
+              <button
+                class="shot-btn"
+                data-full="assets/screenshots/01-nota.png"
+                data-caption="La nota «Huerto urbano» con sus propiedades, un callout y una lista de tareas."
+              >
+                <img
+                  src="assets/screenshots/01-nota.png"
+                  alt="Nota con propiedades, enlaces, un callout y tareas"
+                  width="1280"
+                  height="800"
+                  loading="lazy"
+                />
+              </button>
+              <figcaption>
+                <strong>Vista previa en vivo</strong> — propiedades, enlaces y tareas mientras
+                escribes.
+              </figcaption>
+            </figure>
+            <figure class="shot">
+              <button
+                class="shot-btn"
+                data-full="assets/screenshots/02-grafo.png"
+                data-caption="El grafo de la bóveda: cada punto es una nota y crece con sus enlaces."
+              >
+                <img
+                  src="assets/screenshots/02-grafo.png"
+                  alt="Grafo con las notas de la bóveda unidas por líneas"
+                  width="1280"
+                  height="800"
+                  loading="lazy"
+                />
+              </button>
+              <figcaption><strong>Grafo</strong> — las notas y sus conexiones.</figcaption>
+            </figure>
+            <figure class="shot">
+              <button
+                class="shot-btn"
+                data-full="assets/screenshots/03-canvas.png"
+                data-caption="Un canvas con un grupo, tarjetas de texto y dos notas de la bóveda."
+              >
+                <img
+                  src="assets/screenshots/03-canvas.png"
+                  alt="Canvas con tarjetas unidas por flechas"
+                  width="1280"
+                  height="800"
+                  loading="lazy"
+                />
+              </button>
+              <figcaption>
+                <strong>Canvas</strong> — tarjetas, notas y flechas en un tablero.
+              </figcaption>
+            </figure>
+            <figure class="shot">
+              <button
+                class="shot-btn"
+                data-full="assets/screenshots/04-paneles.png"
+                data-caption="«Tomates» en vista previa y «Calendario de siembra» en lectura."
+              >
+                <img
+                  src="assets/screenshots/04-paneles.png"
+                  alt="Dos notas abiertas en paneles contiguos"
+                  width="1280"
+                  height="800"
+                  loading="lazy"
+                />
+              </button>
+              <figcaption><strong>Paneles</strong> — dos notas a la vez.</figcaption>
+            </figure>
+            <figure class="shot">
+              <button
+                class="shot-btn"
+                data-full="assets/screenshots/05-busqueda.png"
+                data-caption="La búsqueda «plantar -tag:lectura»: excluye las notas con ese tag."
+              >
+                <img
+                  src="assets/screenshots/05-busqueda.png"
+                  alt="Panel de búsqueda con cinco notas encontradas"
+                  width="1280"
+                  height="800"
+                  loading="lazy"
+                />
+              </button>
+              <figcaption>
+                <strong>Búsqueda</strong> — con filtros y las coincidencias resaltadas.
+              </figcaption>
+            </figure>
+            <figure class="shot">
+              <button
+                class="shot-btn"
+                data-full="assets/screenshots/06-oscuro.png"
+                data-caption="Los mismos paneles con el tema oscuro."
+              >
+                <img
+                  src="assets/screenshots/06-oscuro.png"
+                  alt="La aplicación con el tema oscuro"
+                  width="1280"
+                  height="800"
+                  loading="lazy"
+                />
+              </button>
+              <figcaption>
+                <strong>Tema oscuro</strong> — sigue al sistema o lo eliges tú.
+              </figcaption>
+            </figure>
+          </div>
+        </div>
+      </section>
+      <!-- DESCARGAS -->
+      <section class="view" data-route="/descargas">
+        <div class="container">
+          <h1 class="page-title">Descargas</h1>
+          <p class="page-lead">
+            Última versión: <strong id="releaseTag">v0.1.0</strong>
+            <span id="releaseDate" class="muted"></span>
+          </p>
+          <div class="download-grid" id="downloadGrid">
+            <article class="download-card" data-os="windows">
+              <span class="os-icon" aria-hidden="true">🪟</span>
+              <h3>Windows</h3>
+              <p class="os-detail">Instalador <code>.exe</code> · 64 bits</p>
+              <a
+                class="btn btn-primary"
+                data-dl="windows"
+                href="https://github.com/cmurestudillos/grafo/releases/latest"
+                >Descargar</a
+              >
+              <p class="dl-size" data-size="windows"></p>
+            </article>
+            <article class="download-card" data-os="mac">
+              <span class="os-icon" aria-hidden="true">🍎</span>
+              <h3>macOS</h3>
+              <p class="os-detail">Imagen <code>.dmg</code> · Apple Silicon</p>
+              <a
+                class="btn btn-primary"
+                data-dl="mac"
+                href="https://github.com/cmurestudillos/grafo/releases/latest"
+                >Descargar</a
+              >
+              <p class="dl-size" data-size="mac"></p>
+              <p class="dl-alt">
+                <a
+                  data-dl="mac-intel"
+                  href="https://github.com/cmurestudillos/grafo/releases/latest"
+                  >¿Tu Mac es Intel? Descarga esta</a
+                >
+              </p>
+            </article>
+            <article class="download-card" data-os="linux">
+              <span class="os-icon" aria-hidden="true">🐧</span>
+              <h3>Linux</h3>
+              <p class="os-detail">Ejecutable <code>.AppImage</code> · x64</p>
+              <a
+                class="btn btn-primary"
+                data-dl="linux"
+                href="https://github.com/cmurestudillos/grafo/releases/latest"
+                >Descargar</a
+              >
+              <p class="dl-size" data-size="linux"></p>
+              <p class="dl-alt">
+                <a
+                  data-dl="linux-deb"
+                  href="https://github.com/cmurestudillos/grafo/releases/latest"
+                  >Paquete .deb para Debian y Ubuntu</a
+                >
+              </p>
+            </article>
+          </div>
+          <p class="muted small">
+            ¿Prefieres ver todos los archivos?
+            <a href="https://github.com/cmurestudillos/grafo/releases" rel="noopener"
+              >Todas las versiones en GitHub</a
+            >.
+          </p>
+          <h2 class="section-title">Notas de instalación</h2>
+          <p class="page-lead">
+            Los instaladores no están firmados, y el sistema avisa la primera vez.
+          </p>
+          <div class="note-grid">
+            <div class="note">
+              <h3>🪟 Windows</h3>
+              <p>
+                En el aviso de SmartScreen, pulsa
+                <em>Más información → Ejecutar de todas formas</em>.
+              </p>
+            </div>
+            <div class="note">
+              <h3>🍎 macOS</h3>
+              <p>
+                Abre Grafo, cierra el aviso y pulsa <em>Abrir igualmente</em> en
+                <em>Ajustes del Sistema → Privacidad y seguridad</em>.
+              </p>
+            </div>
+            <div class="note">
+              <h3>🐧 Linux</h3>
+              <p>Da permiso de ejecución al AppImage: <code>chmod +x Grafo-*.AppImage</code>.</p>
+            </div>
+          </div>
+          <h2 class="section-title">Compilar desde el código</h2>
+          <pre class="code-block"><code>git clone https://github.com/cmurestudillos/grafo.git
+cd grafo
+npm install
+
+npm run dev    # ejecutar en desarrollo
+npm run dist   # generar el instalador de tu sistema</code></pre>
+          <p class="muted small">
+            Requisitos: Node.js 22.16. Los instaladores se generan en <code>dist/</code>.
+          </p>
+        </div>
+      </section>
+      <!-- DOCUMENTACIÓN -->
+      <section class="view" data-route="/documentacion">
+        <div class="container docs-layout">
+          <article class="docs-body">
+            <h1 class="page-title">Documentación</h1>
+            <h2 id="uso">Guía de uso</h2>
+            <h3>Bóvedas</h3>
+            <p>
+              Una bóveda es una carpeta con notas. Al abrirla, Grafo crea un índice aparte, en los
+              datos de la aplicación. Los cambios que haga otro programa en la carpeta aparecen
+              solos.
+            </p>
+            <h3>Escribir</h3>
+            <p>
+              Las notas se guardan solas. Los tres modos (fuente, vista previa en vivo y lectura) se
+              eligen arriba a la derecha. Puedes pegar o soltar imágenes: se guardan en la carpeta
+              de adjuntos que elijas.
+            </p>
+            <h3>Enlaces</h3>
+            <p>
+              <code>[[Nota]]</code> enlaza una nota, <code>[[Nota#Sección]]</code> una sección y
+              <code>![[Nota]]</code> la incrusta. Al renombrar una nota se actualizan sus enlaces, y
+              el aviso permite deshacerlo.
+            </p>
+            <h3>Buscar</h3>
+            <p>
+              Una palabra encuentra las que empiezan igual: <code>plan</code> encuentra «planes».
+              Usa comillas para frases exactas, <code>/expresión/</code> para expresiones regulares,
+              <code>-</code> para excluir y <code>OR</code> para alternativas. Filtros:
+              <code>tag:</code>, <code>path:</code>, <code>file:</code> y <code>line:(…)</code>.
+            </p>
+            <h3>Notas diarias y plantillas</h3>
+            <p>
+              <kbd>Ctrl+Mayús+D</kbd> abre la nota de hoy o la crea. Las plantillas admiten
+              <code>{{title}}</code>, <code>{{date}}</code> y <code>{{time}}</code>. La carpeta, el
+              formato de fecha y la plantilla se eligen con
+              <em>Configurar las notas diarias y las plantillas</em>, en la lista de acciones
+              (<kbd>Ctrl+P</kbd>).
+            </p>
+            <h3>Canvas</h3>
+            <p>
+              Crea uno con <em>Canvas nuevo</em>, en la lista de acciones. Haz doble clic en el
+              fondo para añadir una tarjeta, arrastra notas desde el árbol y une tarjetas desde los
+              puntos de sus lados.
+            </p>
+            <h3>Recuperar una versión</h3>
+            <p>
+              <em>Ver el historial de versiones</em>, en la lista de acciones, muestra las versiones
+              de cada archivo. Al empezar se guarda como mucho una cada 5 minutos, durante 30 días.
+              Se cambia en los ajustes.
+            </p>
+            <h3>Aspecto</h3>
+            <p>
+              Tema claro, oscuro o el del sistema, y estilos CSS propios. Si un estilo deja la
+              aplicación inservible, <kbd>Ctrl+Mayús+U</kbd> los desactiva.
+            </p>
+            <h2 id="plugins">Plugins</h2>
+            <p>
+              Un plugin es una carpeta en <code>.grafo/plugins/</code> de tu bóveda. Empieza
+              desactivado y, si su código cambia, hay que volver a aceptarlo. La
+              <a
+                href="https://github.com/cmurestudillos/grafo/blob/main/docs/plugins.md"
+                rel="noopener"
+                >documentación de la API</a
+              >
+              incluye un ejemplo completo.
+            </p>
+            <h2 id="limitaciones">Limitaciones conocidas</h2>
+            <ul class="roadmap">
+              <li>
+                <span class="tag">Firma</span> Los instaladores no están firmados: Windows y macOS
+                avisan la primera vez.
+              </li>
+              <li>
+                <span class="tag">Actualizaciones</span> No son automáticas: descarga la versión
+                nueva e instálala encima.
+              </li>
+              <li>
+                <span class="tag">Sincronización</span> Grafo no sincroniza. Los marcadores, los
+                ajustes y el historial se quedan en cada equipo.
+              </li>
+              <li>
+                <span class="tag">Canvas</span> No aparecen en la búsqueda ni en los enlaces
+                entrantes.
+              </li>
+              <li><span class="tag">Grafo</span> Necesita WebGL 2.</li>
+            </ul>
+            <h2 id="arquitectura">Arquitectura</h2>
+            <pre
+              class="code-block"
+            ><code>├── src/main       # proceso principal: archivos, índice y búsqueda (SQLite)
+├── src/preload    # puente mínimo entre los dos procesos
+├── src/renderer   # interfaz: editor, grafo, canvas y paneles
+└── src/shared     # tipos, textos y lógica común</code></pre>
+            <p>
+              Construida con <strong>Electron</strong>, <strong>React</strong> y
+              <strong>TypeScript</strong>. El editor usa <strong>CodeMirror</strong>, el grafo
+              <strong>sigma.js</strong> y el índice <strong>SQLite</strong>.
+            </p>
+            <h2 id="contribuir">Contribuir</h2>
+            <p>
+              Abre un
+              <a href="https://github.com/cmurestudillos/grafo/issues" rel="noopener">issue</a> con
+              el problema (sistema operativo y pasos para reproducirlo) o con la función que echas
+              de menos.
+            </p>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <div>
+          <p class="brand-sm">Grafo</p>
+          <p class="muted small">Hecho por Carlos Mur</p>
+        </div>
+        <nav aria-label="Enlaces del pie">
+          <a href="https://github.com/cmurestudillos/grafo" rel="noopener">Repositorio</a>
+          <a href="https://github.com/cmurestudillos/grafo/releases" rel="noopener">Versiones</a>
+          <a href="https://github.com/cmurestudillos/grafo/issues" rel="noopener"
+            >Reportar un bug</a
+          >
+          <a href="https://github.com/cmurestudillos" rel="noopener">@cmurestudillos</a>
+        </nav>
+      </div>
+    </footer>
+
+    <!-- Lightbox -->
+    <div class="lightbox" id="lightbox" hidden>
+      <button class="lightbox-close" id="lightboxClose" aria-label="Cerrar">✕</button>
+      <figure>
+        <img id="lightboxImg" src="" alt="" />
+        <figcaption id="lightboxCaption"></figcaption>
+      </figure>
+    </div>
+
+    <script src="assets/js/app.js"></script>
+  </body>
+</html>

@@ -67,6 +67,14 @@ jobs:
       - if: matrix.system == 'linux'
         run: GRAFO_APP="$PWD/dist/linux-unpacked/grafo" xvfb-run -a npx playwright test
 
+      - if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: fallos-${{ matrix.system }}
+          path: test-results
+          if-no-files-found: ignore
+          retention-days: 7
+
       # También si fallan los e2e: ayuda a buscar el motivo.
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
@@ -74,7 +82,6 @@ jobs:
           name: grafo-${{ matrix.system }}
           path: |
             dist/*.dmg
-            dist/*.zip
             dist/*.exe
             dist/*.AppImage
             dist/*.deb
@@ -99,4 +106,4 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" instaladores/* \
             --repo "$GITHUB_REPOSITORY" --verify-tag --draft --generate-notes \
-            --title "Grafo ${GITHUB_REF_NAME#v}"
+            --title "Grafo: $GITHUB_REF_NAME"
