@@ -273,3 +273,21 @@ Acordadas en la fase 7, el 2026-12-24:
   tiene atajo: la tecla habitual no es cómoda en el teclado español.
 - **Menú propio:** sustituye al de Electron, en el que Ctrl/Cmd+W cierra la ventana. Ahora la cierra
   Mayús+Ctrl/Cmd+W.
+
+Acordadas en la fase 8, el 2026-12-24:
+
+- **Fuerzas:** d3-force, en un worker propio. La especificación no nombraba ninguno. Motivo: elección
+  del usuario; permite ajustar cada fuerza y se detiene solo. ForceAtlas2 no ajusta el largo de los
+  enlaces, y la política de seguridad bloquea su worker.
+- **Grafo local:** en una pestaña, al lado de la nota, y sigue a la última nota activa. Motivo:
+  elección del usuario; se puede agrandar y se recupera al reiniciar.
+- **Una pestaña de grafo no se sustituye:** la nota se abre en otro panel que muestre notas o, si no
+  hay, en una pestaña nueva. Motivo: el grafo sirve para ir de una nota a otra.
+- **Qué se dibuja:** una línea por pareja de archivos, sin sentido. Los enlaces rotos no aparecen, y
+  los adjuntos solo si se piden. Con un filtro puesto se ven los adjuntos de las notas visibles.
+- **Grafo local y filtros:** la nota central se ve siempre, aunque no pase los filtros.
+- **Ajustes:** los comparten los dos grafos. Se guardan por bóveda en los datos de la aplicación,
+  porque nombran carpetas y tags suyos. Entre los grupos de color, gana el primero que coincide.
+- **Posiciones:** se recuerdan al cambiar de pestaña, pero no al reiniciar.
+- **Muchas notas:** nodos más pequeños y enlaces más transparentes cuantos más haya.
+- **Atajos:** Ctrl/Cmd+G para el global y Ctrl/Cmd+Mayús+G para el local.

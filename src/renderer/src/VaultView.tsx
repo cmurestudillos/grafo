@@ -3,7 +3,7 @@ import type { IndexStatus, OpenedVault } from '../../shared/types';
 import { FileTree } from './FileTree';
 import { runCommand } from './commands';
 import { CommandButton } from './CommandButton';
-import { FilesIcon, NewFolderIcon, NewNoteIcon, RebuildIcon, SearchIcon } from './icons';
+import { FilesIcon, GraphIcon, NewFolderIcon, NewNoteIcon, RebuildIcon, SearchIcon } from './icons';
 import { LinksPanel } from './LinksPanel';
 import { SearchPanel } from './SearchPanel';
 import { useAppStore } from './store';
@@ -30,6 +30,9 @@ export function VaultView({ vault, messages }: Props) {
           </CommandButton>
           <CommandButton id="new-folder" messages={messages}>
             <NewFolderIcon />
+          </CommandButton>
+          <CommandButton id="open-graph" messages={messages}>
+            <GraphIcon />
           </CommandButton>
           {sidebar === 'files' ? (
             <CommandButton id="search" messages={messages}>

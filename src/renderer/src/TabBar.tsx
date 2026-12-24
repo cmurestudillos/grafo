@@ -22,6 +22,7 @@ export function TabBar({ group, dragged, onDrag, messages }: Props) {
   const [dropIndex, setDropIndex] = useState<number | null>(null);
 
   const nameOf = (tab: Tab): string => {
+    if (tab.graph !== null) return messages.graphs[tab.graph];
     const entry = entryOf(tab);
     return entry ? noteNameOf(entry.path) : messages.emptyTab;
   };

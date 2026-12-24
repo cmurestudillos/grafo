@@ -67,8 +67,8 @@ Terminada cuando: al reiniciar se recupera la disposición anterior.
 
 ## Fase 8. Grafo
 
-- [ ] Vista global y local
-- [ ] Filtros, grupos de color y parámetros de fuerzas
+- [x] Vista global y local
+- [x] Filtros, grupos de color y parámetros de fuerzas
 
 Terminada cuando: el grafo refleja el índice y responde con fluidez.
 

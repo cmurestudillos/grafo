@@ -14,6 +14,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { graphOf } from './graphQuery';
 import { VaultIndex } from './vaultIndex';
 
 let folder: string;
@@ -251,4 +252,22 @@ it('resuelve enlaces con los archivos y aliases del momento', async () => {
   await write('nueva.md', 'sin alias');
   await index.update(new Set(['nueva.md']));
   expect(resolve('nueva', 'mote')).toEqual(['nueva.md', null]);
+});
+
+it('el grafo une cada pareja una vez, sin enlaces rotos ni a uno mismo', async () => {
+  await write('a.md', '[[b]] [[b]] [[a]] [[nada]] ![[f.png]] #Uno/Dos');
+  await write('b.md', '[[a]]');
+  await write('f.png', '');
+  await index.scan();
+  const { nodes, links } = graphOf(index.view());
+  expect(nodes.filter(({ path }) => /^([ab]\.md|f\.png)$/.test(path))).toEqual([
+    { path: 'a.md', isNote: true, tags: ['uno/dos'] },
+    { path: 'b.md', isNote: true, tags: [] },
+    { path: 'f.png', isNote: false, tags: [] },
+  ]);
+  const pairs = links.map((pair) => pair.map((position) => nodes[position]?.path).sort());
+  expect(pairs.filter((pair) => pair.includes('a.md')).sort()).toEqual([
+    ['a.md', 'b.md'],
+    ['a.md', 'f.png'],
+  ]);
 });

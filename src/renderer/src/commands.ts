@@ -73,6 +73,16 @@ const COMMANDS: Record<CommandId, Command> = {
       state.openPalette('commands');
     },
   },
+  'open-graph': {
+    shortcut: 'Mod+G',
+    isAvailable: inVault,
+    run: (state) => state.openGraph('global'),
+  },
+  'open-local-graph': {
+    shortcut: 'Mod+Shift+G',
+    isAvailable: inVault,
+    run: (state) => state.openGraph('local'),
+  },
   'show-files': {
     isAvailable: inVault,
     run: (state) => {

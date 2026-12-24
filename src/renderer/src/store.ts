@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { ErrorCode } from '../../shared/errors';
+import { DEFAULT_GRAPH_SETTINGS, type GraphSettings } from '../../shared/graph';
 import type { IpcArgs, IpcChannel, IpcResult } from '../../shared/ipc';
 import {
   activateTab,
@@ -14,6 +15,7 @@ import {
   groupsOf,
   mapEntries,
   moveTab,
+  openGraph,
   openPath,
   openPaths,
   pruneNotes,
@@ -24,6 +26,7 @@ import {
   tabShowing,
   travel,
   visiblePaths,
+  type GraphKind,
   type Layout,
   type Side,
 } from '../../shared/layout';
@@ -64,6 +67,7 @@ export type PaletteMode = 'notes' | 'commands' | 'move' | 'attachments';
 
 const MAX_RECENT_NOTES = 20;
 const LAYOUT_SAVE_DELAY_MS = 500;
+const GRAPH_SAVE_DELAY_MS = 500;
 
 export interface AppState {
   /** `null` hasta que main responde con las preferencias. */
@@ -83,6 +87,8 @@ export interface AppState {
   jump: { entry: string; to: Jump } | null;
   /** El editor del panel activo debe tomar el foco en cuanto muestre la nota. */
   focusRequested: boolean;
+  /** Filtros, colores y fuerzas de los dos grafos de la bóveda. */
+  graphSettings: GraphSettings;
   expanded: ReadonlySet<string>;
   /** Elemento cuyo nombre se está editando. `isNew` si se acaba de crear. */
   renaming: { path: string; isNew: boolean } | null;
@@ -108,6 +114,8 @@ export interface AppState {
   editNote: (path: string, snapshot: () => string) => void;
   /** Texto actual de una nota abierta, con lo que falte por guardar. */
   textOf: (path: string) => string;
+  openGraph: (kind: GraphKind) => Promise<void>;
+  changeGraph: (change: Partial<GraphSettings>) => void;
   newTab: () => Promise<void>;
   showTab: (id: string) => Promise<void>;
   /** Cierra la pestaña, o la visible. Si su nota no se puede guardar, sigue abierta. */
@@ -174,6 +182,7 @@ export const useAppStore = create<AppState>()((set, get) => {
   /** Mientras se cambian rutas, las de las notas y las de las pestañas no coinciden. */
   let isRelocating = false;
   let layoutTimer: ReturnType<typeof setTimeout> | undefined;
+  let graphTimer: ReturnType<typeof setTimeout> | undefined;
 
   async function call<C extends IpcChannel>(
     channel: C,
@@ -217,6 +226,13 @@ export const useAppStore = create<AppState>()((set, get) => {
     layoutTimer = undefined;
     // Si falla, solo se pierde la disposición: no merece interrumpir.
     if (get().vault) await window.grafo.invoke('layout:save', get().layout);
+  }
+
+  async function saveGraphSettings(): Promise<void> {
+    if (graphTimer === undefined) return;
+    clearTimeout(graphTimer);
+    graphTimer = undefined;
+    if (get().vault) await window.grafo.invoke('graph:save-settings', get().graphSettings);
   }
 
   async function load(path: string): Promise<boolean> {
@@ -343,6 +359,8 @@ export const useAppStore = create<AppState>()((set, get) => {
     set({ busy: true, error: null });
     const vault = await request();
     if (vault) {
+      const graph = await window.grafo.invoke('graph:load-settings');
+      set({ graphSettings: (graph.ok ? graph.value : null) ?? DEFAULT_GRAPH_SETTINGS });
       await restoreLayout(vault);
       set({ vault });
     }
@@ -440,6 +458,7 @@ export const useAppStore = create<AppState>()((set, get) => {
     note: null,
     jump: null,
     focusRequested: false,
+    graphSettings: DEFAULT_GRAPH_SETTINGS,
     expanded: new Set(),
     renaming: null,
     palette: null,
@@ -472,6 +491,7 @@ export const useAppStore = create<AppState>()((set, get) => {
       const isClosed = await enqueue(async () => {
         if (!(await flushAll())) return false;
         await saveLayout();
+        await saveGraphSettings();
         for (const session of sessions) session.close();
         sessions.clear();
         await call('vault:close');
@@ -509,6 +529,14 @@ export const useAppStore = create<AppState>()((set, get) => {
       sessionOf(path)?.edit(snapshot);
     },
     textOf: (path) => sessionOf(path)?.currentText ?? '',
+    openGraph: async (kind) => {
+      await change((layout) => openGraph(layout, kind, get().settings?.editorMode ?? 'live'));
+    },
+    changeGraph: (changed) => {
+      set(({ graphSettings }) => ({ graphSettings: { ...graphSettings, ...changed } }));
+      clearTimeout(graphTimer);
+      graphTimer = setTimeout(() => void saveGraphSettings(), GRAPH_SAVE_DELAY_MS);
+    },
     newTab: async () => {
       await change((layout) => addTab(layout, get().settings?.editorMode ?? 'live'));
     },
@@ -724,6 +752,7 @@ export const useAppStore = create<AppState>()((set, get) => {
           void (async () => {
             const saved = await flushAll();
             await saveLayout();
+            await saveGraphSettings();
             await call('window:close-reply', saved);
           })();
         }),

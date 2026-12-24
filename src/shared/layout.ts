@@ -12,9 +12,13 @@ export interface HistoryEntry {
   line: number;
 }
 
+export type GraphKind = 'global' | 'local';
+
 export interface Tab {
   id: string;
-  /** Vacío en una pestaña nueva. */
+  /** Si muestra un grafo en vez de notas. */
+  graph: GraphKind | null;
+  /** Vacío en una pestaña nueva y en un grafo. */
   history: HistoryEntry[];
   /** Entrada del historial que se está viendo. */
   position: number;
@@ -141,10 +145,27 @@ export function focusGroup(layout: Layout, id: string): Layout {
 }
 
 export function addTab(layout: Layout, mode: EditorMode, path?: string): Layout {
-  const tab: Tab = {
-    ...{ id: newId(), position: 0, mode },
-    history: path === undefined ? [] : [newEntry(path)],
-  };
+  const history = path === undefined ? [] : [newEntry(path)];
+  return addToFocused(layout, { id: newId(), graph: null, history, position: 0, mode });
+}
+
+/**
+ * Lleva a la pestaña de ese grafo. Si no hay ninguna la crea: el global, en el panel activo; el
+ * local, en uno nuevo al lado, para verlo junto a la nota.
+ */
+export function openGraph(layout: Layout, graph: GraphKind, mode: EditorMode): Layout {
+  const tabs = groupsOf(layout.root).flatMap((group) => group.tabs);
+  const existing = tabs.find((tab) => tab.graph === graph);
+  if (existing) return activateTab(layout, existing.id);
+  const { id: group, active } = focusedGroup(layout);
+  const tab: Tab = { id: newId(), graph, history: [], position: 0, mode };
+  const added = addToFocused(layout, tab);
+  if (graph === 'global' || active === null) return added;
+  // Al sacarla otra vez, el panel debe seguir mostrando la nota que mostraba.
+  return splitGroup(activateTab(added, active), group, 'right', tab.id, false);
+}
+
+function addToFocused(layout: Layout, tab: Tab): Layout {
   const { id } = focusedGroup(layout);
   return withGroups(layout, (group) => (group.id === id ? insertTab(group, tab) : group));
 }
@@ -160,10 +181,17 @@ function insertTab(group: Group, tab: Tab, index?: number): Group {
   };
 }
 
-/** Abre la nota en la pestaña visible del panel activo. Si no hay ninguna, la crea. */
+/**
+ * Abre la nota en la pestaña visible del panel activo. Si no hay ninguna, la crea. Un grafo no se
+ * sustituye: la nota se abre en otro panel que muestre notas o, si no hay, en una pestaña nueva.
+ */
 export function openPath(layout: Layout, path: string, mode: EditorMode): Layout {
   const tab = activeTab(layout);
   if (tab === null) return addTab(layout, mode, path);
+  if (tab.graph !== null) {
+    const other = groupsOf(layout.root).find((group) => activeTabOf(group)?.graph === null);
+    return other ? openPath(focusGroup(layout, other.id), path, mode) : addTab(layout, mode, path);
+  }
   if (entryOf(tab)?.path === path) return layout;
   return mapTab(layout, tab.id, (current) => {
     const history = [...current.history.slice(0, current.position + 1), newEntry(path)].slice(
@@ -454,12 +482,14 @@ export function parseLayout(value: unknown): Layout | null {
     return { id: readId(id), path, line: Number(line) };
   };
   const readTab = (item: unknown): Tab => {
-    const { id, history, position, mode } = fields(item);
+    const { id, history, position, mode, graph = null } = fields(item);
     const entries = listOf(history, readEntry);
     const known = EDITOR_MODES.find((option) => option === mode);
     const isInside = entries.length === 0 ? position === 0 : entries[Number(position)];
     if (!known || !Number.isSafeInteger(position) || !isInside) throw new TypeError('tab');
-    return { id: readId(id), history: entries, position: Number(position), mode: known };
+    if (graph !== null && graph !== 'global' && graph !== 'local') throw new TypeError('graph');
+    if (graph !== null && entries.length > 0) throw new TypeError('graph');
+    return { id: readId(id), graph, history: entries, position: Number(position), mode: known };
   };
   const readNode = (item: unknown): LayoutNode => {
     const node = fields(item);

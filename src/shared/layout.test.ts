@@ -15,6 +15,7 @@ import {
   measure,
   MIN_SIZE,
   moveTab,
+  openGraph,
   openPath,
   parseLayout,
   pruneNotes,
@@ -193,6 +194,47 @@ describe('paneles', () => {
   it('activar un panel que no existe no cambia nada', () => {
     const layout = emptyLayout();
     expect(focusGroup(layout, 'x')).toBe(layout);
+  });
+});
+
+describe('grafo', () => {
+  const kinds = (layout: Layout): string[] =>
+    groupsOf(layout.root).map(({ tabs }) =>
+      tabs.map((tab) => tab.graph ?? entryOf(tab)?.path ?? '?').join(' '),
+    );
+
+  it('el global va en el panel activo y el local en uno al lado, y no se repiten', () => {
+    const note = open(emptyLayout(), 'a');
+    const global = openGraph(note, 'global', 'live');
+    expect(kinds(global)).toEqual(['a global']);
+    const both = openGraph(activateTab(global, tabId(global, 'a')), 'local', 'live');
+    expect(kinds(both)).toEqual(['a global', 'local']);
+    expect(activeTab(both)?.graph).toBe('local');
+    expect(draw(both.root)).toBe('row(*a ? | *?)');
+    const again = openGraph(both, 'global', 'live');
+    expect(kinds(again)).toEqual(kinds(both));
+    expect(activeTab(again)?.graph).toBe('global');
+    expect(kinds(openGraph(emptyLayout(), 'local', 'live'))).toEqual(['local']);
+  });
+
+  it('una nota nunca sustituye a un grafo', () => {
+    const alone = openGraph(emptyLayout(), 'global', 'live');
+    expect(kinds(open(alone, 'a'))).toEqual(['global a']);
+    const beside = openGraph(open(emptyLayout(), 'a'), 'local', 'live');
+    const opened = open(beside, 'b');
+    expect(kinds(opened)).toEqual(['b', 'local']);
+    expect(entryOf(activeTab(opened))?.path).toBe('b');
+  });
+
+  it('se guarda, y lo guardado antes de que hubiera grafos sigue valiendo', () => {
+    const layout = openGraph(open(emptyLayout(), 'a'), 'local', 'live');
+    expect(parseLayout(JSON.parse(JSON.stringify(layout)))).toEqual(layout);
+    const old = open(emptyLayout(), 'a');
+    const written = JSON.stringify(old).replace('"graph":null,', '');
+    expect(written).not.toContain('graph');
+    expect(parseLayout(JSON.parse(written))).toEqual(old);
+    const odd = JSON.stringify(layout).replace('"local"', '"otro"');
+    expect(parseLayout(JSON.parse(odd))).toBeNull();
   });
 });
 

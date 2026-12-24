@@ -16,7 +16,7 @@ import { baseNameOf, noteNameOf } from '../shared/paths';
 import type { EntryChange, EntryMove, OpenedVault, VaultChange } from '../shared/types';
 import { loadWebImage } from './images';
 import { Indexer } from './indexer/indexer';
-import { LayoutStore } from './layouts';
+import { GraphSettingsStore, LayoutStore } from './layouts';
 import { installMenu } from './menu';
 import { vaultName, type SettingsStore } from './settings';
 import { createVaultFolder } from './vault/createVault';
@@ -49,14 +49,16 @@ export function registerIpc(
   indexFolder: string,
   backupFolder: string,
   layoutFolder: string,
+  graphFolder: string,
 ): VaultSession {
   const indexer = new Indexer(indexFolder, (status) => {
     broadcast('index:status', status);
   });
   const layouts = new LayoutStore(layoutFolder);
+  const graphs = new GraphSettingsStore(graphFolder);
   const forgetOldVaults = async (): Promise<void> => {
     const vaults = settings.current.recentVaults.map(({ path }) => path);
-    await Promise.all([indexer.prune(vaults), layouts.prune(vaults)]);
+    await Promise.all([indexer.prune(vaults), layouts.prune(vaults), graphs.prune(vaults)]);
   };
   void forgetOldVaults();
 
@@ -150,6 +152,17 @@ export function registerIpc(
         await layouts.save(root, layout);
         return null;
       }),
+    'graph:load-settings': () => session.run((root) => graphs.load(root)),
+    'graph:save-settings': (_window, preferences) =>
+      session.run(async (root) => {
+        await graphs.save(root, preferences);
+        return null;
+      }),
+    'graph:data': async () => {
+      const graph = await indexer.ask('graph');
+      if (graph === null) throw new GrafoError('index-not-ready');
+      return graph;
+    },
     'note:read': (_window, path) => session.run((root) => readNote(root, path)),
     'note:save': (_window, path, text, expected) =>
       session.run(async (root) => {

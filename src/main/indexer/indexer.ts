@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Worker } from 'node:worker_threads';
+import type { GraphData } from '../../shared/graph';
 import type { LinkTarget } from '../../shared/links';
 import type {
   IndexStatus,
@@ -32,6 +33,7 @@ export interface IndexQueries {
   mentionsOf: { args: [path: string]; result: Mentions };
   linkMention: { args: [path: string, mention: MentionRef]; result: string | null };
   aliases: { args: []; result: NoteAlias[] };
+  graph: { args: []; result: GraphData };
   suggest: { args: [source: string]; result: LinkSuggestion[] };
   partsOf: { args: [source: string, target: string]; result: LinkParts };
   /** También espera a que el índice esté al día. */

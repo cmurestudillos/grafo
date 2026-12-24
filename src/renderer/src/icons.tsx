@@ -52,6 +52,38 @@ export function PlusIcon() {
   );
 }
 
+export function MinusIcon() {
+  return (
+    <Icon>
+      <path d="M6 12h12" />
+    </Icon>
+  );
+}
+
+export function FitIcon() {
+  return (
+    <Icon>
+      <path d="M4 9V4.5h4.5M15.5 4.5H20V9M20 15v4.5h-4.5M8.5 19.5H4V15" />
+    </Icon>
+  );
+}
+
+export function SlidersIcon() {
+  return (
+    <Icon>
+      <path d="M4 8h9M17 8h3M4 16h3M11 16h9M13 6v4h4V6zM7 14v4h4v-4z" />
+    </Icon>
+  );
+}
+
+export function GraphIcon() {
+  return (
+    <Icon>
+      <path d="M8 16.5 11 8.5M13.8 7.7l3 4.6M9 17.6l7-2.8M4.5 18a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M9.5 6a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M15.5 14a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0" />
+    </Icon>
+  );
+}
+
 export function BackIcon() {
   return (
     <Icon>

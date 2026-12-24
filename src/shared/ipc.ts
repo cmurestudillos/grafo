@@ -1,4 +1,5 @@
 import { GrafoError, type ErrorCode } from './errors';
+import { parseGraphSettings, type GraphData, type GraphSettings } from './graph';
 import { parseLayout, type Layout } from './layout';
 import type { LinkTarget } from './links';
 import {
@@ -41,6 +42,10 @@ export interface IpcContract {
   /** Pestañas y paneles de la bóveda abierta. `null` si no hay nada guardado. */
   'layout:load': { args: []; result: Layout | null };
   'layout:save': { args: [layout: Layout]; result: null };
+  /** `null` si la bóveda no tiene preferencias del grafo guardadas. */
+  'graph:load-settings': { args: []; result: GraphSettings | null };
+  'graph:save-settings': { args: [settings: GraphSettings]; result: null };
+  'graph:data': { args: []; result: GraphData };
   'note:read': { args: [path: string]; result: NoteContent };
   /** Solo escribe si el disco sigue en `expected`; `null` significa que no debe existir. */
   'note:save': {
@@ -176,6 +181,9 @@ const isMentionRef: Guard<MentionRef> = (value): value is MentionRef =>
 
 const isLayout: Guard<Layout> = (value): value is Layout => parseLayout(value) !== null;
 
+const isGraphSettings: Guard<GraphSettings> = (value): value is GraphSettings =>
+  parseGraphSettings(value) !== null;
+
 export const isLanguage: Guard<Language> = (value): value is Language =>
   LANGUAGES.some((language) => language === value);
 
@@ -191,6 +199,9 @@ const ARGUMENT_GUARDS: { [C in IpcChannel]: Guards<IpcArgs<C>> } = {
   'vault:close': [],
   'layout:load': [],
   'layout:save': [isLayout],
+  'graph:load-settings': [],
+  'graph:save-settings': [isGraphSettings],
+  'graph:data': [],
   'note:read': [isPath],
   'note:save': [isPath, isText, isVersion],
   'note:save-copy': [isPath, isText],

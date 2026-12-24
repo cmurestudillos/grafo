@@ -2,6 +2,7 @@
 import { parentPort, workerData } from 'node:worker_threads';
 import type { IndexStatus } from '../../shared/types';
 import { isDamaged } from './database';
+import { graphOf } from './graphQuery';
 import type { IndexMessage, IndexQuery, IndexRequest, IndexWorkerData } from './indexer';
 import {
   aliasesOf,
@@ -114,6 +115,8 @@ function evaluate(query: IndexQuery, source: VaultIndex): unknown {
       return linkMention(source.view(), ...query.args);
     case 'aliases':
       return aliasesOf(source.view());
+    case 'graph':
+      return graphOf(source.view());
     case 'suggest':
       return suggestLinks(source.view(), ...query.args);
     case 'partsOf':

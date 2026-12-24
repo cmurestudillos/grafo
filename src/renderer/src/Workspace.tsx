@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { lazy, Suspense, useRef, useState } from 'react';
 import type { DragEvent, KeyboardEvent, PointerEvent } from 'react';
 import type { Messages } from '../../shared/i18n';
 import {
@@ -14,6 +14,9 @@ import { noteNameOf } from '../../shared/paths';
 import { NotePane } from './NotePane';
 import { useAppStore } from './store';
 import { TabBar } from './TabBar';
+
+/** Sigma solo se carga si se abre un grafo. */
+const GraphPane = lazy(() => import('./graph/GraphPane'));
 
 /** Parte del panel, desde cada borde, en la que soltar una pestaña lo divide. */
 const EDGE = 0.25;
@@ -75,6 +78,11 @@ function Pane({ group, rect, isFocused, isOnly, dragged, onDrag, messages }: Pan
   const tab = activeTabOf(group);
   const entry = entryOf(tab);
   const note = useAppStore((state) => (entry ? state.notes.get(entry.path) : undefined));
+  const name = tab?.graph
+    ? messages.graphs[tab.graph]
+    : entry
+      ? noteNameOf(entry.path)
+      : messages.emptyTab;
   const { focusPane } = useAppStore.getState();
   const focus = (): void => {
     focusPane(group.id);
@@ -85,7 +93,7 @@ function Pane({ group, rect, isFocused, isOnly, dragged, onDrag, messages }: Pan
       className={isFocused && !isOnly ? 'pane focused' : 'pane'}
       style={placeOf(rect)}
       role="group"
-      aria-label={messages.notePane(entry ? noteNameOf(entry.path) : messages.emptyTab)}
+      aria-label={messages.notePane(name)}
       data-group={group.id}
       // Antes que lo que haya dentro: los botones actúan sobre el panel activo.
       onPointerDownCapture={focus}
@@ -95,7 +103,11 @@ function Pane({ group, rect, isFocused, isOnly, dragged, onDrag, messages }: Pan
         <TabBar group={group} dragged={dragged} onDrag={onDrag} messages={messages} />
       )}
       <div className="pane-body">
-        {tab && entry && note ? (
+        {tab?.graph ? (
+          <Suspense>
+            <GraphPane key={tab.graph} kind={tab.graph} messages={messages} />
+          </Suspense>
+        ) : tab && entry && note ? (
           <NotePane
             key={entry.id}
             tab={tab}
