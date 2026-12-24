@@ -77,7 +77,9 @@ export function FileTree({ listing, messages }: Props) {
 
   // Al volver de la búsqueda, el árbol empieza de nuevo: se va a la nota abierta.
   useEffect(() => {
-    reveal(rows.findIndex((row) => row.path === openPath));
+    const { revealed } = useAppStore.getState();
+    if (revealed !== null) setActivePath(revealed);
+    reveal(rows.findIndex((row) => row.path === (revealed ?? openPath)));
     // Solo al montarlo.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -180,7 +182,7 @@ export function FileTree({ listing, messages }: Props) {
   const menuItems = ({ row }: OpenMenu): MenuItem[] => {
     const ids: CommandId[] = ['new-note', 'new-folder'];
     if (row?.kind !== 'note') ids.push('set-attachments');
-    if (row) ids.push('rename-entry', 'move-entry', 'trash-entry');
+    if (row) ids.push('toggle-bookmark', 'rename-entry', 'move-entry', 'trash-entry');
     const target = row ?? { kind: 'folder', path: '' };
     return ids.map((id) => ({
       label: labelOf(id, messages),

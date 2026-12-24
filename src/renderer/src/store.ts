@@ -32,7 +32,22 @@ import {
 } from '../../shared/layout';
 import { newNotePath, type LinkTarget } from '../../shared/links';
 import type { LinkText } from '../../shared/parser/linkText';
-import { isInside, NOTE_EXTENSION, noteNameOf, parentOf, relocatePath } from '../../shared/paths';
+import {
+  DEFAULT_ORGANIZATION,
+  relocateOrganization,
+  toggleBookmark,
+  type Bookmark,
+  type Organization,
+} from '../../shared/organization';
+import { dailyNotePath, fillTemplate } from '../../shared/templates';
+import {
+  foldCase,
+  isInside,
+  NOTE_EXTENSION,
+  noteNameOf,
+  parentOf,
+  relocatePath,
+} from '../../shared/paths';
 import type {
   AppSettings,
   EditorMode,
@@ -49,7 +64,12 @@ import { NoteSession, type ConflictChoice, type NoteState } from './noteSession'
 /** Aviso informativo, que no es un error. */
 export type Notice =
   | {
-      kind: 'links-not-updated' | 'copy-saved' | 'broken-link' | 'attachment-folder';
+      kind:
+        | 'links-not-updated'
+        | 'copy-saved'
+        | 'broken-link'
+        | 'attachment-folder'
+        | 'properties-skipped';
       name: string;
     }
   | { kind: 'links-updated' | 'move-undone'; name: string; move: EntryMove };
@@ -63,7 +83,13 @@ export type Jump = Subpath | { line: number };
 const MAX_ATTACHMENT_BYTES = 100 * 1024 * 1024;
 
 /** Lo que se elige en la ventana de búsqueda rápida. */
-export type PaletteMode = 'notes' | 'commands' | 'move' | 'attachments';
+export type PaletteMode = 'notes' | 'commands' | 'move' | 'attachments' | 'templates';
+
+export type SidebarView = 'files' | 'search' | 'tags' | 'bookmarks';
+export type PanelView = 'links' | 'outline';
+
+/** Algo que debe hacer el editor del panel activo. */
+export type EditorRequest = { kind: 'template'; text: string } | { kind: 'property'; name: string };
 
 const MAX_RECENT_NOTES = 20;
 const LAYOUT_SAVE_DELAY_MS = 500;
@@ -94,7 +120,15 @@ export interface AppState {
   renaming: { path: string; isNew: boolean } | null;
   /** Ventana de búsqueda rápida. `target` es lo que se va a mover, si se está moviendo algo. */
   palette: { mode: PaletteMode; target: string | null } | null;
-  sidebar: 'files' | 'search';
+  sidebar: SidebarView;
+  /** Lo que muestra el panel derecho. */
+  panel: PanelView;
+  organization: Organization;
+  /** Si se ve la configuración de notas diarias y plantillas. */
+  isConfiguring: boolean;
+  editorRequest: EditorRequest | null;
+  /** Fila del árbol que debe quedar a la vista al mostrarlo. */
+  revealed: string | null;
   searchText: string;
   /** Cambia cada vez que se pide buscar: el campo debe recibir el foco. */
   searchRequest: number;
@@ -141,6 +175,19 @@ export interface AppState {
   openPalette: (mode: PaletteMode, target?: string) => void;
   closePalette: () => void;
   showFiles: () => void;
+  showSidebar: (view: SidebarView) => void;
+  revealFolder: (path: string) => void;
+  /** Muestra esa parte del panel derecho, o lo cierra si ya se veía. */
+  togglePanel: (view: PanelView) => Promise<void>;
+  changeOrganization: (change: Partial<Organization>) => void;
+  toggleBookmark: (bookmark: Bookmark) => void;
+  configure: (isOpen: boolean) => void;
+  /** Abre la nota de hoy. Si no existe, la crea con su plantilla. */
+  openDaily: () => Promise<void>;
+  insertTemplate: (path: string) => Promise<void>;
+  requestProperty: (name: string) => void;
+  editorRequestDone: () => void;
+  reportSkippedProperties: () => void;
   showSearch: () => void;
   setSearchText: (text: string) => void;
   openNoteAt: (path: string, line: number, inNewTab?: boolean) => Promise<void>;
@@ -361,12 +408,33 @@ export const useAppStore = create<AppState>()((set, get) => {
     if (vault) {
       const graph = await window.grafo.invoke('graph:load-settings');
       set({ graphSettings: (graph.ok ? graph.value : null) ?? DEFAULT_GRAPH_SETTINGS });
+      const organization = await window.grafo.invoke('organization:load');
+      set({
+        organization: (organization.ok ? organization.value : null) ?? DEFAULT_ORGANIZATION,
+      });
       await restoreLayout(vault);
       set({ vault });
     }
     // Abrir una bóveda cambia la lista de recientes.
     const settings = await call('settings:get');
     set({ busy: false, ...(settings && { settings }) });
+  }
+
+  function setOrganization(organization: Organization): void {
+    set({ organization });
+    void call('organization:save', organization);
+  }
+
+  /** Texto de una plantilla con sus variables ya sustituidas. `null` si no se puede leer. */
+  async function readTemplate(path: string, title: string, now: Date): Promise<string | null> {
+    if (!get().vault?.notes.some((note) => note.path === path)) {
+      set({ notice: { kind: 'broken-link', name: path } });
+      return null;
+    }
+    // Puede estar abierta y tener algo sin guardar.
+    const text = sessionOf(path)?.currentText ?? (await call('note:read', path))?.text;
+    const language = get().settings?.language ?? 'es';
+    return text === undefined ? null : fillTemplate(text, { title, now, language });
   }
 
   function applyListing(listing: NoteListing): void {
@@ -420,6 +488,9 @@ export const useAppStore = create<AppState>()((set, get) => {
       if (done.move === null) return null;
       const { path, listing } = done.move;
       applyListing(listing);
+      const { organization } = get();
+      const relocated = relocateOrganization(organization, from, path);
+      if (JSON.stringify(relocated) !== JSON.stringify(organization)) setOrganization(relocated);
       set((state) => ({
         // El cambio anterior ya no se puede deshacer.
         notice: null,
@@ -463,6 +534,11 @@ export const useAppStore = create<AppState>()((set, get) => {
     renaming: null,
     palette: null,
     sidebar: 'files',
+    panel: 'links',
+    organization: DEFAULT_ORGANIZATION,
+    isConfiguring: false,
+    editorRequest: null,
+    revealed: null,
     searchText: '',
     searchRequest: 0,
     recentNotes: [],
@@ -511,6 +587,10 @@ export const useAppStore = create<AppState>()((set, get) => {
         renaming: null,
         palette: null,
         sidebar: 'files',
+        organization: DEFAULT_ORGANIZATION,
+        isConfiguring: false,
+        editorRequest: null,
+        revealed: null,
         searchText: '',
         recentNotes: [],
       });
@@ -632,7 +712,71 @@ export const useAppStore = create<AppState>()((set, get) => {
       set({ palette: null });
     },
     showFiles: () => {
-      set({ sidebar: 'files' });
+      set({ sidebar: 'files', revealed: null });
+    },
+    showSidebar: (sidebar) => {
+      set({ sidebar });
+    },
+    revealFolder: (path) => {
+      expand(path);
+      set({ sidebar: 'files', revealed: path });
+    },
+    togglePanel: async (panel) => {
+      const isShown = get().settings?.linksPanel === true && get().panel === panel;
+      set({ panel });
+      if (isShown || !get().settings?.linksPanel) await get().setLinksPanel(!isShown);
+    },
+    changeOrganization: (change) => {
+      setOrganization({ ...get().organization, ...change });
+    },
+    toggleBookmark: (bookmark) => {
+      const { organization } = get();
+      const bookmarks = toggleBookmark(organization.bookmarks, bookmark);
+      setOrganization({ ...organization, bookmarks });
+      if (bookmarks.length > organization.bookmarks.length) set({ sidebar: 'bookmarks' });
+    },
+    configure: (isConfiguring) => {
+      set({ isConfiguring });
+    },
+    openDaily: async () => {
+      const { organization, settings, vault } = get();
+      const now = new Date();
+      const wanted = dailyNotePath(organization.daily, now, settings?.language ?? 'es');
+      if (wanted === null) {
+        set({ isConfiguring: true });
+        return;
+      }
+      const existing = vault?.notes.find(({ path }) => foldCase(path) === foldCase(wanted));
+      if (existing) {
+        await get().openNote(existing.path);
+        return;
+      }
+      const { template } = organization.daily;
+      const text = template === '' ? '' : await readTemplate(template, noteNameOf(wanted), now);
+      if (text === null) return;
+      const change = await call('note:create', wanted, text);
+      if (!change) return;
+      applyListing(change.listing);
+      expand(parentOf(change.path));
+      await get().openNote(change.path);
+    },
+    insertTemplate: async (path) => {
+      const { note } = get();
+      if (note === null) return;
+      const text = await readTemplate(path, noteNameOf(note.path), new Date());
+      // Mientras se leía se ha podido pasar a otra nota.
+      if (text !== null && get().note?.path === note.path) {
+        set({ editorRequest: { kind: 'template', text } });
+      }
+    },
+    requestProperty: (name) => {
+      set({ editorRequest: { kind: 'property', name } });
+    },
+    editorRequestDone: () => {
+      set({ editorRequest: null });
+    },
+    reportSkippedProperties: () => {
+      set({ notice: { kind: 'properties-skipped', name: '' } });
     },
     showSearch: () => {
       set(({ searchRequest }) => ({ sidebar: 'search', searchRequest: searchRequest + 1 }));

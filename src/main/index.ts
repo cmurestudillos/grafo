@@ -25,6 +25,7 @@ async function start(): Promise<void> {
     join(app.getPath('userData'), 'backups'),
     join(app.getPath('userData'), 'layouts'),
     join(app.getPath('userData'), 'graphs'),
+    join(app.getPath('userData'), 'organization'),
   );
   serveImages(() => vault.root);
   installMenu(messagesFor(settings.current.language));

@@ -16,7 +16,7 @@ import { baseNameOf, noteNameOf } from '../shared/paths';
 import type { EntryChange, EntryMove, OpenedVault, VaultChange } from '../shared/types';
 import { loadWebImage } from './images';
 import { Indexer } from './indexer/indexer';
-import { GraphSettingsStore, LayoutStore } from './layouts';
+import { GraphSettingsStore, LayoutStore, OrganizationStore } from './layouts';
 import { installMenu } from './menu';
 import { vaultName, type SettingsStore } from './settings';
 import { createVaultFolder } from './vault/createVault';
@@ -50,12 +50,14 @@ export function registerIpc(
   backupFolder: string,
   layoutFolder: string,
   graphFolder: string,
+  organizationFolder: string,
 ): VaultSession {
   const indexer = new Indexer(indexFolder, (status) => {
     broadcast('index:status', status);
   });
   const layouts = new LayoutStore(layoutFolder);
   const graphs = new GraphSettingsStore(graphFolder);
+  const organizations = new OrganizationStore(organizationFolder);
   const forgetOldVaults = async (): Promise<void> => {
     const vaults = settings.current.recentVaults.map(({ path }) => path);
     await Promise.all([indexer.prune(vaults), layouts.prune(vaults), graphs.prune(vaults)]);
@@ -163,6 +165,22 @@ export function registerIpc(
       if (graph === null) throw new GrafoError('index-not-ready');
       return graph;
     },
+    'organization:load': () => session.run((root) => organizations.load(root)),
+    'organization:save': (_window, organization) =>
+      session.run(async (root) => {
+        await organizations.save(root, organization);
+        return null;
+      }),
+    'note:create': (_window, path, text) =>
+      change(async (root) => {
+        try {
+          await createNoteAt(root, path, text);
+        } catch (error) {
+          // La nota ya estaba: se deja como está y se abre.
+          if (!(error instanceof GrafoError) || error.code !== 'entry-already-exists') throw error;
+        }
+        return path;
+      }),
     'note:read': (_window, path) => session.run((root) => readNote(root, path)),
     'note:save': (_window, path, text, expected) =>
       session.run(async (root) => {
@@ -285,6 +303,7 @@ export function registerIpc(
         return null;
       }),
     'index:aliases': async () => (await indexer.ask('aliases')) ?? [],
+    'index:tags': async () => (await indexer.ask('tags')) ?? [],
     'search:notes': async (_window, text) => {
       const results = await indexer.search(text);
       if (results === null) throw new GrafoError('index-not-ready');

@@ -13,6 +13,7 @@ import type {
   NoteAlias,
   NoteLinks,
   SearchResults,
+  TagCount,
 } from '../../shared/types';
 import type { MovePlan } from './linkQueries';
 import { Searcher } from './searcher';
@@ -34,6 +35,7 @@ export interface IndexQueries {
   linkMention: { args: [path: string, mention: MentionRef]; result: string | null };
   aliases: { args: []; result: NoteAlias[] };
   graph: { args: []; result: GraphData };
+  tags: { args: []; result: TagCount[] };
   suggest: { args: [source: string]; result: LinkSuggestion[] };
   partsOf: { args: [source: string, target: string]; result: LinkParts };
   /** También espera a que el índice esté al día. */

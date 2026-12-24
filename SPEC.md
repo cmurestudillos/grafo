@@ -291,3 +291,23 @@ Acordadas en la fase 8, el 2026-12-24:
 - **Posiciones:** se recuerdan al cambiar de pestaña, pero no al reiniciar.
 - **Muchas notas:** nodos más pequeños y enlaces más transparentes cuantos más haya.
 - **Atajos:** Ctrl/Cmd+G para el global y Ctrl/Cmd+Mayús+G para el local.
+
+Acordadas en la fase 9, el 2026-12-24:
+
+- **Propiedades encima del texto:** en live preview y en lectura, una tabla sustituye al YAML; en modo
+  fuente se ve el YAML. Motivo: elección del usuario; están siempre a la vista.
+- **Edición sin reescribir:** cada cambio toca solo el trozo de su propiedad, y antes de aplicarlo se
+  comprueba que las demás se siguen leyendo igual. Así se conservan comentarios, orden y formato.
+- **Tipos:** se deducen del valor y no se guardan aparte. Una fecha entre comillas es texto. Solo se
+  ofrece un tipo si el cambio no pierde datos. Los valores complejos se ven, pero se editan en el YAML.
+- **YAML oculto:** en live preview, escribir o borrar en el texto no puede tocarlo. Si tiene un error,
+  no hay tabla: se ve como está escrito para poder corregirlo.
+- **Marcadores, notas diarias y plantillas:** se guardan por bóveda en los datos de la aplicación.
+  Motivo: elección del usuario; Grafo no añade archivos propios a la bóveda. No viajan al sincronizarla.
+  A diferencia de los paneles, no se olvidan al quitar la bóveda de las recientes: los crea el usuario.
+- **Marcadores de algo que ya no existe:** se ven tachados y solo los quita el usuario.
+- **Nota diaria:** si ya existe, se abre sin tocarla. Si falta su plantilla, se avisa y no se crea.
+- **Insertar una plantilla:** el texto va al cursor y sus propiedades, al frontmatter. Solo se añaden
+  las que faltan; las de la nota no cambian.
+- **Esquema:** comparte el panel derecho con los enlaces y se pone al día al guardar la nota.
+- **Atajo:** Ctrl/Cmd+Mayús+D para la nota de hoy.

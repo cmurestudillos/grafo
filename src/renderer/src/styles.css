@@ -1137,10 +1137,30 @@ summary.callout-title {
     monospace;
 }
 
+.side-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-left: 1px solid var(--line);
+}
+
+.side-panel > .modes {
+  margin: 10px 14px 0;
+}
+
+.side-panel > .modes button {
+  flex: 1;
+}
+
 .links-panel {
+  flex: 1;
   overflow: auto;
   padding: 14px 14px 32px;
-  border-left: 1px solid var(--line);
+}
+
+.outline [aria-current] {
+  color: var(--accent);
+  font-weight: 600;
 }
 
 .links-panel section + section {
@@ -1519,6 +1539,276 @@ summary.callout-title {
   padding: 0;
   border: 0;
   background: none;
+}
+
+.sidebar-views {
+  display: flex;
+  gap: 4px;
+  padding: 0 8px 6px;
+}
+
+.icon-button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+}
+
+.side-list {
+  flex: 1;
+  overflow: auto;
+  padding: 0 8px 16px;
+}
+
+.side-list .muted {
+  padding: 0 6px;
+  font-size: 13px;
+}
+
+.side-list ul ul {
+  padding-left: 14px;
+}
+
+.side-row {
+  display: flex;
+  align-items: center;
+}
+
+.side-row.drop-before {
+  box-shadow: 0 -2px var(--accent);
+}
+
+.side-row.drop-after {
+  box-shadow: 0 2px var(--accent);
+}
+
+.side-row .toggle {
+  flex: none;
+  width: 20px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.side-row .toggle .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.side-row .toggle[aria-expanded='true'] .icon {
+  transform: rotate(90deg);
+}
+
+.side-item {
+  display: flex;
+  flex: 1;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  text-align: left;
+}
+
+.side-item:hover:enabled {
+  background: var(--paper-raised);
+}
+
+.side-item span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.side-item .icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.side-item.missing span {
+  text-decoration: line-through;
+}
+
+.live-properties {
+  padding: 0 2px 10px 6px;
+}
+
+.reading > .properties,
+.reading > .broken-properties {
+  /* Alineadas con el texto, que tiene 24 px a cada lado. */
+  width: min(712px, 100% - 48px);
+  margin: 12px auto 4px;
+}
+
+.broken-properties {
+  overflow: auto;
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+
+.properties {
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line);
+  font: 14px/1.5 var(--font-ui);
+  white-space: normal;
+}
+
+.property {
+  display: grid;
+  grid-template-columns: minmax(90px, 160px) 92px minmax(0, 1fr) auto;
+  gap: 6px;
+  align-items: start;
+  min-height: 30px;
+}
+
+.properties :is(input:not([type='checkbox']), select) {
+  width: 100%;
+  min-width: 0;
+  height: 28px;
+  padding: 2px 6px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+.properties :is(input:not([type='checkbox']), select):hover:enabled,
+.properties :is(input:not([type='checkbox']), select):focus {
+  border-color: var(--line);
+  background: var(--paper-raised);
+}
+
+.properties .name,
+.properties select {
+  color: var(--ink-muted);
+}
+
+.property .value {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 28px;
+}
+
+.property input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  margin: 0 6px;
+  accent-color: var(--accent);
+}
+
+.property code {
+  overflow: hidden;
+  padding: 0 6px;
+  color: var(--ink-muted);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.property ul {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+
+.property li:not(.new) {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+  max-width: 100%;
+  padding: 1px 4px 1px 8px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.property li span {
+  overflow-wrap: anywhere;
+}
+
+.property li.new {
+  flex: 1;
+  min-width: 90px;
+}
+
+.property .value button {
+  display: flex;
+  padding: 2px;
+  border: 0;
+  background: none;
+  color: var(--ink-muted);
+}
+
+.property .value button .icon {
+  width: 13px;
+  height: 13px;
+}
+
+.property > .icon-button {
+  height: 28px;
+  opacity: 0;
+}
+
+.property:is(:hover, :focus-within) > .icon-button {
+  opacity: 1;
+}
+
+.property > .icon-button .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.properties .add {
+  padding: 4px 6px;
+  border: 0;
+  background: none;
+  color: var(--ink-muted);
+}
+
+.properties .add:hover {
+  color: var(--accent);
+}
+
+.palette.organization {
+  gap: 10px;
+  max-height: 84vh;
+  padding: 18px 20px 20px;
+  overflow: auto;
+}
+
+.organization h2 {
+  margin: 4px 0 0;
+  font-size: 16px;
+}
+
+.palette.organization p {
+  margin: 0;
+  padding: 0;
+  font-size: 13px;
+}
+
+.organization label {
+  display: grid;
+  gap: 4px;
+}
+
+.organization input {
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--paper);
+  font: inherit;
+}
+
+.organization footer {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
 }
 
 /* En un panel estrecho, el nombre de la nota ya está en la pestaña. */

@@ -15,6 +15,7 @@ import { join } from 'node:path';
 import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { graphOf } from './graphQuery';
+import { tagsOf } from './tagQuery';
 import { VaultIndex } from './vaultIndex';
 
 let folder: string;
@@ -269,5 +270,16 @@ it('el grafo une cada pareja una vez, sin enlaces rotos ni a uno mismo', async (
   expect(pairs.filter((pair) => pair.includes('a.md')).sort()).toEqual([
     ['a.md', 'b.md'],
     ['a.md', 'f.png'],
+  ]);
+});
+
+it('cuenta las notas de cada tag y de los que cuelgan de él', async () => {
+  await write('tags1.md', '#Zeta/uno #zeta/dos');
+  await write('tags2.md', '#zeta/uno');
+  await index.scan();
+  expect(tagsOf(index.view()).filter(({ tag }) => /^zeta/i.test(tag))).toEqual([
+    { tag: 'zeta', notes: 2 },
+    { tag: 'zeta/dos', notes: 1 },
+    { tag: 'Zeta/uno', notes: 2 },
   ]);
 });

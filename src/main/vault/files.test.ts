@@ -236,7 +236,9 @@ describe('createNoteAt', () => {
   it('crea las carpetas que faltan y no sobrescribe', async () => {
     await createNoteAt(root, 'nueva/sub/Idea.md');
     expect(await readFile(join(root, 'nueva/sub/Idea.md'), 'utf8')).toBe('');
-    await expect(createNoteAt(root, 'a.md')).rejects.toMatchObject({
+    await createNoteAt(root, 'diario/hoy.md', 'año');
+    expect(await readFile(join(root, 'diario/hoy.md'), 'utf8')).toBe('año');
+    await expect(createNoteAt(root, 'a.md', 'otro')).rejects.toMatchObject({
       code: 'entry-already-exists',
     });
     expect(await readFile(join(root, 'a.md'), 'utf8')).toBe('uno');

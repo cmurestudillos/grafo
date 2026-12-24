@@ -1,7 +1,7 @@
 /** Todas las acciones de la aplicación. Los botones, los menús y los atajos pasan por aquí. */
-import type { Messages } from '../../shared/i18n';
+import { messagesFor, type Messages } from '../../shared/i18n';
 import { activeTab, canTravel, groupsOf } from '../../shared/layout';
-import { parentOf } from '../../shared/paths';
+import { isInside, parentOf } from '../../shared/paths';
 import type { EntryKind } from '../../shared/types';
 import { useAppStore, type AppState } from './store';
 
@@ -38,6 +38,9 @@ interface Command {
 const inVault = ({ vault }: AppState): boolean => vault !== null;
 const withNote = ({ note }: AppState): boolean => note !== null;
 const withTab = ({ layout }: AppState): boolean => activeTab(layout) !== null;
+/** Con una nota en la que hay un cursor: en modo lectura no lo hay. */
+const withCursor = ({ note, layout }: AppState): boolean =>
+  note !== null && activeTab(layout)?.mode !== 'reading';
 const inWelcome = ({ vault, busy }: AppState): boolean => vault === null && !busy;
 
 const folderOf = (target: Target | null): string => {
@@ -82,6 +85,52 @@ const COMMANDS: Record<CommandId, Command> = {
     shortcut: 'Mod+Shift+G',
     isAvailable: inVault,
     run: (state) => state.openGraph('local'),
+  },
+  'open-daily': {
+    shortcut: 'Mod+Shift+D',
+    isAvailable: inVault,
+    run: (state) => state.openDaily().then(state.focusNote),
+  },
+  'insert-template': {
+    isAvailable: withCursor,
+    run: (state) => {
+      const { templateFolder } = state.organization;
+      const hasTemplates = state.vault?.notes.some(({ path }) => isInside(path, templateFolder));
+      // Sin carpeta elegida, o vacía, lo primero es decir dónde están.
+      if (templateFolder === '' || !hasTemplates) state.configure(true);
+      else state.openPalette('templates');
+    },
+  },
+  'configure-organization': {
+    isAvailable: inVault,
+    run: (state) => {
+      state.configure(true);
+    },
+  },
+  'add-property': {
+    isAvailable: withNote,
+    run: (state) => {
+      state.requestProperty(messagesFor(state.settings?.language ?? 'es').newProperty);
+    },
+  },
+  'show-tags': {
+    isAvailable: inVault,
+    run: (state) => {
+      state.showSidebar('tags');
+    },
+  },
+  'show-bookmarks': {
+    isAvailable: inVault,
+    run: (state) => {
+      state.showSidebar('bookmarks');
+    },
+  },
+  'toggle-bookmark': {
+    isAvailable: withNote,
+    run: (state, target) => {
+      const path = pathOf(state, target);
+      if (path !== undefined) state.toggleBookmark({ kind: target?.kind ?? 'note', path });
+    },
   },
   'show-files': {
     isAvailable: inVault,
@@ -176,7 +225,11 @@ const COMMANDS: Record<CommandId, Command> = {
   'mode-reading': { isAvailable: withNote, run: (state) => state.setEditorMode('reading') },
   'toggle-links': {
     isAvailable: withNote,
-    run: (state) => state.setLinksPanel(!state.settings?.linksPanel),
+    run: (state) => state.togglePanel('links'),
+  },
+  'toggle-outline': {
+    isAvailable: withNote,
+    run: (state) => state.togglePanel('outline'),
   },
   'set-attachments': {
     needsTarget: true,

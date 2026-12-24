@@ -9,7 +9,7 @@ import { syntaxTree } from '@codemirror/language';
 import type { EditorView } from '@codemirror/view';
 import { parseNote } from '../../shared/parser';
 import type { LinkParts } from '../../shared/types';
-import { notePath } from './livePreview/widgets';
+import { notePath } from './livePreview/path';
 
 const OPEN_LINK = /\[\[([^[\]|\r\n]*)$/;
 const IN_CODE = /Code|Comment|Math/;

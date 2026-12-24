@@ -1,11 +1,7 @@
-import { Facet } from '@codemirror/state';
 import { EditorView, WidgetType } from '@codemirror/view';
 import { createRoot, type Root } from 'react-dom/client';
 import { MarkdownView } from '../markdown/MarkdownView';
 import { toggleTask } from './tasks';
-
-/** Ruta de la nota abierta: de ella dependen los enlaces. */
-export const notePath = Facet.define<string, string>({ combine: (values) => values[0] ?? '' });
 
 interface Mounted {
   root: Root;

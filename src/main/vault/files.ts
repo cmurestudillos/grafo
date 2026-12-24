@@ -159,12 +159,12 @@ export async function movedPath(root: string, path: string, folder: string): Pro
   return joinPath(folder, baseNameOf(path));
 }
 
-/** Crea una nota vacía en esa ruta exacta, con las carpetas que falten. */
-export async function createNoteAt(root: string, path: string): Promise<void> {
+/** Crea una nota en esa ruta exacta, con las carpetas que falten. No sobrescribe. */
+export async function createNoteAt(root: string, path: string, text = ''): Promise<void> {
   if (!path.split('/').every(isValidName)) throw new GrafoError('invalid-name');
   await createMissingFolders(root, parentOf(path));
   try {
-    await writeFile(await resolveNote(root, path), '', { flag: 'wx' });
+    await writeFile(await resolveNote(root, path), text, { encoding: 'utf8', flag: 'wx' });
   } catch (error) {
     throw toEntryError(error);
   }

@@ -8,11 +8,13 @@ interface Props {
   messages: Messages;
   /** Por defecto, si la acción está disponible en el panel activo. */
   isEnabled?: boolean;
+  /** Si lo que muestra ya está a la vista. */
+  isPressed?: boolean;
   /** El icono. */
   children: ReactNode;
 }
 
-export function CommandButton({ id, messages, isEnabled, children }: Props) {
+export function CommandButton({ id, messages, isEnabled, isPressed, children }: Props) {
   const canRun = useAppStore((state) => isEnabled ?? isAvailable(id, state));
   const label = labelOf(id, messages);
   const shortcut = shortcutOf(id, messages);
@@ -22,6 +24,7 @@ export function CommandButton({ id, messages, isEnabled, children }: Props) {
       className="icon-button"
       aria-label={label}
       title={shortcut === null ? label : `${label} (${shortcut})`}
+      aria-pressed={isPressed}
       disabled={!canRun}
       onClick={() => {
         runCommand(id);

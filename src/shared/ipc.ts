@@ -2,6 +2,7 @@ import { GrafoError, type ErrorCode } from './errors';
 import { parseGraphSettings, type GraphData, type GraphSettings } from './graph';
 import { parseLayout, type Layout } from './layout';
 import type { LinkTarget } from './links';
+import { parseOrganization, type Organization } from './organization';
 import {
   EDITOR_MODES,
   LANGUAGES,
@@ -23,6 +24,7 @@ import {
   type OpenedVault,
   type SaveResult,
   type SearchResults,
+  type TagCount,
   type VaultChange,
 } from './types';
 
@@ -46,6 +48,11 @@ export interface IpcContract {
   'graph:load-settings': { args: []; result: GraphSettings | null };
   'graph:save-settings': { args: [settings: GraphSettings]; result: null };
   'graph:data': { args: []; result: GraphData };
+  /** Marcadores, notas diarias y plantillas. `null` si no hay nada guardado. */
+  'organization:load': { args: []; result: Organization | null };
+  'organization:save': { args: [organization: Organization]; result: null };
+  /** Crea la nota con ese texto y las carpetas que falten. Si ya existe, no la cambia. */
+  'note:create': { args: [path: string, text: string]; result: EntryChange };
   'note:read': { args: [path: string]; result: NoteContent };
   /** Solo escribe si el disco sigue en `expected`; `null` significa que no debe existir. */
   'note:save': {
@@ -87,6 +94,7 @@ export interface IpcContract {
   /** Borra el índice y lo vuelve a crear. El avance llega con `index:status`. */
   'index:rebuild': { args: []; result: null };
   'index:aliases': { args: []; result: NoteAlias[] };
+  'index:tags': { args: []; result: TagCount[] };
   /** La sintaxis está en `search/query.ts`. Empezar una búsqueda abandona la anterior. */
   'search:notes': { args: [text: string]; result: SearchResults };
   /** Respuesta a `window:close-request`: si ya no queda nada sin guardar. */
@@ -184,6 +192,9 @@ const isLayout: Guard<Layout> = (value): value is Layout => parseLayout(value) !
 const isGraphSettings: Guard<GraphSettings> = (value): value is GraphSettings =>
   parseGraphSettings(value) !== null;
 
+const isOrganization: Guard<Organization> = (value): value is Organization =>
+  parseOrganization(value) !== null;
+
 export const isLanguage: Guard<Language> = (value): value is Language =>
   LANGUAGES.some((language) => language === value);
 
@@ -202,6 +213,9 @@ const ARGUMENT_GUARDS: { [C in IpcChannel]: Guards<IpcArgs<C>> } = {
   'graph:load-settings': [],
   'graph:save-settings': [isGraphSettings],
   'graph:data': [],
+  'organization:load': [],
+  'organization:save': [isOrganization],
+  'note:create': [isPath, isText],
   'note:read': [isPath],
   'note:save': [isPath, isText, isVersion],
   'note:save-copy': [isPath, isText],
@@ -224,6 +238,7 @@ const ARGUMENT_GUARDS: { [C in IpcChannel]: Guards<IpcArgs<C>> } = {
   'web:load-image': [isWebUrl],
   'index:rebuild': [],
   'index:aliases': [],
+  'index:tags': [],
   'search:notes': [isText],
   'window:close-reply': [isBoolean],
 };

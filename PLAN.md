@@ -74,9 +74,9 @@ Terminada cuando: el grafo refleja el índice y responde con fluidez.
 
 ## Fase 9. Organización
 
-- [ ] Editor de propiedades y panel de tags
-- [ ] Notas diarias y plantillas
-- [ ] Marcadores y outline
+- [x] Editor de propiedades y panel de tags
+- [x] Notas diarias y plantillas
+- [x] Marcadores y outline
 
 Terminada cuando: editar propiedades conserva el resto del frontmatter.
 

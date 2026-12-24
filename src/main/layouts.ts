@@ -3,6 +3,7 @@ import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promise
 import { join } from 'node:path';
 import { parseGraphSettings, type GraphSettings } from '../shared/graph';
 import { parseLayout, type Layout } from '../shared/layout';
+import { parseOrganization, type Organization } from '../shared/organization';
 
 /** Algo propio de cada bóveda, en un JSON fuera de ella. */
 export class VaultStore<T> {
@@ -59,6 +60,13 @@ export class LayoutStore extends VaultStore<Layout> {
 export class GraphSettingsStore extends VaultStore<GraphSettings> {
   constructor(folder: string) {
     super(folder, parseGraphSettings);
+  }
+}
+
+/** Los marcadores los ha creado el usuario: no se borran aunque la bóveda deje de ser reciente. */
+export class OrganizationStore extends VaultStore<Organization> {
+  constructor(folder: string) {
+    super(folder, parseOrganization);
   }
 }
 

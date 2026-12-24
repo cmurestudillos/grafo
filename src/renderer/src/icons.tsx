@@ -84,6 +84,38 @@ export function GraphIcon() {
   );
 }
 
+export function CalendarIcon() {
+  return (
+    <Icon>
+      <path d="M4.5 6h15v13.5h-15zM4.5 10.5h15M8.5 3.5V8M15.5 3.5V8" />
+    </Icon>
+  );
+}
+
+export function TagIcon() {
+  return (
+    <Icon>
+      <path d="M4 4.5h7.5l8 8-7.5 7.5-8-8zM8 8.5h.01" />
+    </Icon>
+  );
+}
+
+export function BookmarkIcon() {
+  return (
+    <Icon>
+      <path d="M6.5 4h11v16L12 15.5 6.5 20z" />
+    </Icon>
+  );
+}
+
+export function OpenIcon() {
+  return (
+    <Icon>
+      <path d="M9 6h9v9M18 6 7 17" />
+    </Icon>
+  );
+}
+
 export function BackIcon() {
   return (
     <Icon>

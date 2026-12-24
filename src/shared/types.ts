@@ -132,6 +132,13 @@ export interface NoteAlias {
   path: string;
 }
 
+export interface TagCount {
+  /** Sin `#`. Los anidados llevan la ruta entera: `a/b`. */
+  tag: string;
+  /** Notas que lo tienen, él o uno anidado. */
+  notes: number;
+}
+
 export interface SearchExcerpt extends Context {
   line: number;
 }

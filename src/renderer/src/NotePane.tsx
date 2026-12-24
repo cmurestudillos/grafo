@@ -23,7 +23,9 @@ interface PaneProps extends Props {
 export function NotePane({ tab, entry, note, isFocused, messages }: PaneProps) {
   const { mode } = tab;
   const jump = useAppStore(({ jump: to }) => (to?.entry === entry.id ? to.to : null));
-  const isPanelOpen = useAppStore((state) => state.settings?.linksPanel ?? false);
+  const isPanelOpen = useAppStore(
+    ({ settings, panel }) => settings?.linksPanel === true && panel === 'links',
+  );
   const name = noteNameOf(note.path);
 
   return (

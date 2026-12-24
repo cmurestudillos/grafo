@@ -22,7 +22,10 @@ import type { LinkTarget } from '../../../shared/links';
 import { LinkWatcher } from '../markdown/links';
 import { wantsNewTab } from '../commands';
 import { useAppStore, type Subpath } from '../store';
-import { MarkdownWidget, MarkWidget, notePath, TaskWidget } from './widgets';
+import { frontmatterEnd } from './frontmatter';
+import { notePath } from './path';
+import { properties, propertiesEnd } from './properties';
+import { MarkdownWidget, MarkWidget, TaskWidget } from './widgets';
 
 type SyntaxNode = ReturnType<typeof syntaxTree>['topNode'];
 
@@ -75,18 +78,6 @@ function isRendered(state: EditorState, node: SyntaxNode): boolean {
     default:
       return false;
   }
-}
-
-/** Final del frontmatter, o 0 si no hay. */
-export function frontmatterEnd({ doc }: EditorState): number {
-  if (!/^\ufeff?---\s*$/.test(doc.line(1).text)) return 0;
-  // Un frontmatter más largo no es realista, y así no se recorre toda la nota.
-  const last = Math.min(doc.lines, 2_000);
-  for (let number = 2; number <= last; number++) {
-    const line = doc.line(number);
-    if (/^---\s*$/.test(line.text)) return line.to;
-  }
-  return 0;
 }
 
 interface Blocks {
@@ -300,7 +291,10 @@ export function decorateInline(
     });
     previous = to;
   }
-  if (frontmatter > 0) styleLines(0, frontmatter, 'live-frontmatter');
+  // Un YAML roto no tiene tabla: se ve y se corrige como texto.
+  if (frontmatter > 0 && propertiesEnd(state) === 0) {
+    styleLines(0, frontmatter, 'live-frontmatter');
+  }
   return ranges;
 }
 
@@ -400,6 +394,7 @@ function enterBlock(view: EditorView, isForward: boolean): boolean {
 
 export const livePreview: Extension = [
   focused,
+  properties,
   EditorView.focusChangeEffect.of((_state, isFocused) => setFocused.of(isFocused)),
   blocks,
   inline,

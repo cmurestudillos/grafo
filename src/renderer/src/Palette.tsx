@@ -115,6 +115,7 @@ export function Palette({ mode, target, messages }: Props) {
     commands: messages.commandsPlaceholder,
     move: messages.moveToPlaceholder,
     attachments: messages.attachmentsPlaceholder,
+    templates: messages.templatesPlaceholder,
   }[mode];
 
   return (
@@ -206,6 +207,19 @@ function useCandidates(mode: PaletteMode, target: string | null, messages: Messa
               },
             }),
           );
+      case 'templates': {
+        const { templateFolder } = state.organization;
+        return (vault?.notes ?? [])
+          .filter(({ path }) => isInside(path, templateFolder))
+          .map(({ path }) =>
+            candidate({
+              id: path,
+              title: noteNameOf(path),
+              detail: parentOf(path),
+              run: () => void state.insertTemplate(path),
+            }),
+          );
+      }
       case 'notes': {
         const open = (path: string) => (inNewTab: boolean) =>
           void state.openNote(path, inNewTab).then(state.focusNote);

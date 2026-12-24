@@ -3,6 +3,7 @@ import { messagesFor, type Messages } from '../../shared/i18n';
 import { noteNameOf } from '../../shared/paths';
 import { listenToShortcuts, runCommand } from './commands';
 import { CloseIcon } from './icons';
+import { OrganizationSettings } from './OrganizationSettings';
 import { Palette } from './Palette';
 import { useAppStore, type Notice } from './store';
 import { VaultView } from './VaultView';
@@ -18,6 +19,7 @@ export function App() {
   const dismissNotice = useAppStore((state) => state.dismissNotice);
   const dismissError = useAppStore((state) => state.dismissError);
   const palette = useAppStore((state) => state.palette);
+  const isConfiguring = useAppStore((state) => state.isConfiguring);
   const language = settings?.language;
 
   useEffect(() => {
@@ -79,6 +81,7 @@ export function App() {
       ) : (
         <WelcomeView settings={settings} messages={messages} />
       )}
+      {isConfiguring && <OrganizationSettings messages={messages} />}
       {palette && (
         <Palette
           key={palette.mode}
@@ -122,5 +125,7 @@ function noticeText(notice: Notice, messages: Messages): string {
       return messages.brokenLink(name);
     case 'attachment-folder':
       return messages.attachmentFolderSet(name);
+    case 'properties-skipped':
+      return messages.propertiesSkipped;
   }
 }

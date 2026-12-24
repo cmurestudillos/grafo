@@ -8,7 +8,7 @@ import {
 } from '@codemirror/commands';
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
-import { Annotation, Compartment, EditorState, Transaction } from '@codemirror/state';
+import { Annotation, Compartment, EditorState, Text, Transaction } from '@codemirror/state';
 import {
   drawSelection,
   EditorView,
@@ -19,14 +19,18 @@ import {
 import { tags } from '@lezer/highlight';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { imageExtensionOf } from '../../shared/images';
+import { locateFrontmatter, mergeProperties, readProperties } from '../../shared/editProperties';
 import { findSection } from '../../shared/parser/section';
 import type { EditorMode } from '../../shared/types';
 import { linkCompletion } from './linkCompletion';
 import { livePreview, syncFocus } from './livePreview';
+import { frontmatterEnd } from './livePreview/frontmatter';
 import { noteSyntax } from './livePreview/syntax';
 import { toggleTask } from './livePreview/tasks';
-import { notePath } from './livePreview/widgets';
+import { notePath } from './livePreview/path';
 import { MarkdownView } from './markdown/MarkdownView';
+import { Properties } from './Properties';
+import { applyChange, createProperty, headOf } from './propertyEdits';
 import { useAppStore, type Jump } from './store';
 
 interface Props {
@@ -134,6 +138,28 @@ async function insertImages(view: EditorView, files: File[], isCurrent: () => bo
     if (!isCurrent()) return;
     view.dispatch(view.state.replaceSelection(`![[${path}]]\n`), { userEvent: 'input.paste' });
   }
+}
+
+/** Inserta una plantilla en el cursor. Sus propiedades van con las de la nota, si le faltan. */
+function insertTemplate(view: EditorView, template: string): void {
+  const place = locateFrontmatter(template);
+  const body = place ? template.slice(place.close).replace(/^\r?\n/, '') : template;
+  const merged = place === null || applyChange(view, mergeProperties(headOf(view), template));
+  if (!merged) useAppStore.getState().reportSkippedProperties();
+  const { doc, selection } = view.state;
+  const start = frontmatterEnd(view.state);
+  // Dentro del frontmatter, el texto lo rompería.
+  const isInside = start > 0 && selection.main.from <= start;
+  const needsLine = isInside && start === doc.length;
+  const from = isInside ? Math.min(start + 1, doc.length) : selection.main.from;
+  const to = Math.max(from, selection.main.to);
+  const insert = Text.of(`${needsLine ? '\n' : ''}${body}`.split(/\r?\n/));
+  view.dispatch({
+    changes: { from, to, insert },
+    selection: { anchor: from + insert.length },
+    scrollIntoView: true,
+  });
+  view.focus();
 }
 
 function imagesOf(data: DataTransfer | null): File[] {
@@ -360,6 +386,15 @@ export function Editor({
     useAppStore.getState().noteFocused();
   }, [focusRequested, isFocused]);
 
+  const request = useAppStore((state) => state.editorRequest);
+  useEffect(() => {
+    const editor = view.current;
+    if (request === null || !isFocused || editor === null) return;
+    useAppStore.getState().editorRequestDone();
+    if (request.kind === 'template') insertTemplate(editor, request.text);
+    else createProperty(editor, request.name, latest.current.mode !== 'source');
+  }, [request, isFocused]);
+
   const onToggleTask = useCallback((line: number) => {
     if (view.current) toggleTask(view.current, line);
   }, []);
@@ -382,9 +417,21 @@ export function Editor({
             scrolledTo(topLineOf(currentTarget) ?? topLine.current);
           }}
         >
+          {view.current && <ReadingHead text={readingText} path={path} view={view.current} />}
           <MarkdownView text={readingText} path={path} onToggleTask={onToggleTask} />
         </div>
       )}
     </>
   );
+}
+
+/** Propiedades en el modo lectura. Si el YAML está roto, se ve como está escrito. */
+function ReadingHead({ text, path, view }: { text: string; path: string; view: EditorView }) {
+  const place = locateFrontmatter(text);
+  if (place === null) return null;
+  const head = text.slice(0, place.close);
+  if (readProperties(head) === null) {
+    return <pre className="broken-properties">{text.slice(place.start, place.end)}</pre>;
+  }
+  return <Properties head={head} path={path} view={view} />;
 }
