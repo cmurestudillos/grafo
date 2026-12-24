@@ -38,6 +38,27 @@ export const en: Messages = {
   entryActions: (name) => `Actions for ${name}`,
   linksNotUpdated: (name) =>
     `Links to “${name}” were not updated: Grafo does not do that yet when renaming or moving.`,
+  editorModes: { source: 'Source', live: 'Live preview', reading: 'Reading' },
+  editorMode: 'Note mode',
+  attachmentFolder: 'attachments',
+  pastedImage: 'Image',
+  useForAttachments: 'Keep attachments here',
+  attachmentFolderSet: (name) =>
+    name === ''
+      ? 'New attachments will be saved in the root of the vault.'
+      : `New attachments will be saved in “${name}”.`,
+  brokenLink: (name) => `“${name}” does not exist in this vault.`,
+  missingSection: (name) => `That part of “${name}” does not exist.`,
+  embedTooDeep: 'This note is already being shown above.',
+  webImage: 'Image from the internet',
+  loadWebImage: 'Load image',
+  imageNotLoaded: 'The image could not be loaded.',
+  diagram: 'Diagram',
+  diagramFailed: 'The diagram has an error:',
+  copyCode: 'Copy',
+  task: 'Task',
+  footnotes: 'Footnotes',
+  footnoteBack: 'Back to the text',
   noOpenNote: 'Choose a note to start writing.',
   editorLabel: (name) => `Contents of ${name}`,
   saveStatus: { saved: 'Saved', dirty: 'Unsaved', saving: 'Saving…', failed: 'Not saved' },
@@ -79,6 +100,8 @@ export const en: Messages = {
     'trash-failed': 'It could not be moved to the trash. Nothing was deleted.',
     'disk-full': 'There is no space left on the disk.',
     'note-not-text': 'That file is not UTF-8 text and cannot be edited without damaging it.',
+    'attachment-too-large': 'That image is too large.',
+    'image-not-loaded': 'The image could not be downloaded.',
     unexpected: 'Something unexpected went wrong.',
   },
 };

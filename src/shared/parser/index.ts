@@ -1,6 +1,7 @@
 import type { Blockquote, Nodes, Root } from 'mdast';
 import remarkFrontmatter from 'remark-frontmatter';
 import remarkGfm from 'remark-gfm';
+import remarkMath from 'remark-math';
 import remarkParse from 'remark-parse';
 import { unified } from 'unified';
 import { foldCase } from '../paths';
@@ -56,12 +57,14 @@ const processor = unified()
   .use(remarkParse)
   .use(remarkGfm)
   .use(remarkFrontmatter)
+  // Los `$` sueltos los interpreta `remarkGrafo`, que no los confunde con precios.
+  .use(remarkMath, { singleDollarTextMath: false })
   .use(remarkGrafo)
   .freeze();
 
-const BLOCK_ID = /(?:^|\s)\^([A-Za-z0-9-]+)\s*$/;
-const CALLOUT = /^\[!([^\]\r\n]+)\]([+-]?)[ \t]*([^\r\n]*)/;
-const EXTERNAL_URL = /^(?:[a-z][a-z\d+.-]*:|\/\/)/i;
+export const BLOCK_ID = /(?:^|\s)\^([A-Za-z0-9-]+)\s*$/;
+export const CALLOUT = /^\[!([^\]\r\n]+)\]([+-]?)[ \t]*([^\r\n]*)/;
+export const EXTERNAL_URL = /^(?:[a-z][a-z\d+.-]*:|\/\/)/i;
 
 export function parseMarkdown(text: string): Root {
   return processor.parse(text);
@@ -180,7 +183,7 @@ export function calloutOf(node: Blockquote, text: string): Callout | null {
   };
 }
 
-function plainText(node: Nodes): string {
+export function plainText(node: Nodes): string {
   switch (node.type) {
     case 'wikilink':
       return node.alias ?? [node.target, node.heading].filter(Boolean).join(' ');
@@ -204,7 +207,7 @@ function placeOf(node: Nodes): { start: number; end: number; line: number } {
   };
 }
 
-function decodeUrl(url: string): string {
+export function decodeUrl(url: string): string {
   try {
     return decodeURIComponent(url);
   } catch {

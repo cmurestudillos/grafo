@@ -39,6 +39,27 @@ export const es = {
   entryActions: (name: string) => `Acciones de ${name}`,
   linksNotUpdated: (name: string) =>
     `Los enlaces a «${name}» no se han actualizado: Grafo todavía no lo hace al renombrar o mover.`,
+  editorModes: { source: 'Fuente', live: 'Vista previa en vivo', reading: 'Lectura' },
+  editorMode: 'Modo de la nota',
+  attachmentFolder: 'adjuntos',
+  pastedImage: 'Imagen',
+  useForAttachments: 'Guardar aquí los adjuntos',
+  attachmentFolderSet: (name: string) =>
+    name === ''
+      ? 'Los adjuntos nuevos se guardarán en la raíz de la bóveda.'
+      : `Los adjuntos nuevos se guardarán en «${name}».`,
+  brokenLink: (name: string) => `«${name}» no existe en esta bóveda.`,
+  missingSection: (name: string) => `Esa parte de «${name}» no existe.`,
+  embedTooDeep: 'Esta nota ya se está mostrando más arriba.',
+  webImage: 'Imagen de internet',
+  loadWebImage: 'Cargar imagen',
+  imageNotLoaded: 'No se pudo cargar la imagen.',
+  diagram: 'Diagrama',
+  diagramFailed: 'El diagrama tiene un error:',
+  copyCode: 'Copiar',
+  task: 'Tarea',
+  footnotes: 'Notas al pie',
+  footnoteBack: 'Volver al texto',
   noOpenNote: 'Elige una nota para empezar a escribir.',
   editorLabel: (name: string) => `Contenido de ${name}`,
   saveStatus: {
@@ -85,6 +106,8 @@ export const es = {
     'trash-failed': 'No se pudo mover a la papelera. No se ha borrado nada.',
     'disk-full': 'No queda espacio en el disco.',
     'note-not-text': 'Ese archivo no es texto UTF-8 y no se puede editar sin dañarlo.',
+    'attachment-too-large': 'Esa imagen es demasiado grande.',
+    'image-not-loaded': 'No se pudo descargar la imagen.',
     unexpected: 'Ha ocurrido un error inesperado.',
   } satisfies Record<ErrorCode, string>,
 };

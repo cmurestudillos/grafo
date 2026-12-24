@@ -1,7 +1,10 @@
 import { GrafoError, type ErrorCode } from './errors';
+import type { LinkTarget } from './links';
 import {
+  EDITOR_MODES,
   LANGUAGES,
   type AppSettings,
+  type EditorMode,
   type EntryChange,
   type EntryKind,
   type IndexStatus,
@@ -17,6 +20,7 @@ import {
 export interface IpcContract {
   'settings:get': { args: []; result: AppSettings };
   'settings:set-language': { args: [language: Language]; result: AppSettings };
+  'settings:set-editor-mode': { args: [mode: EditorMode]; result: AppSettings };
   /** `null` si el usuario cancela el diálogo. */
   'vault:pick': { args: []; result: OpenedVault | null };
   'vault:create': { args: []; result: OpenedVault | null };
@@ -39,6 +43,17 @@ export interface IpcContract {
   'entry:move': { args: [path: string, folder: string]; result: EntryChange };
   /** Pide confirmación. `null` si el usuario cancela. */
   'entry:trash': { args: [path: string]; result: NoteListing | null };
+  /** Muestra un archivo en el explorador del sistema. No lo abre: podría ser un ejecutable. */
+  'entry:reveal': { args: [path: string]; result: null };
+  /** Destino de cada enlace escrito en `source`, en el mismo orden. `null` si está roto. */
+  'link:resolve': { args: [source: string, links: LinkTarget[]]; result: (string | null)[] };
+  /** Guarda una imagen en la carpeta de adjuntos, sin sobrescribir, y devuelve su ruta. */
+  'attachment:save': { args: [name: string, type: string, bytes: Uint8Array]; result: string };
+  'attachment:set-folder': { args: [folder: string]; result: AppSettings };
+  /** Abre una dirección web o de correo en la aplicación del sistema. */
+  'web:open': { args: [url: string]; result: null };
+  /** Descarga una imagen de internet y la devuelve como `data:`. Solo si el usuario lo pide. */
+  'web:load-image': { args: [url: string]; result: string };
   /** Borra el índice y lo vuelve a crear. El avance llega con `index:status`. */
   'index:rebuild': { args: []; result: null };
   /** Respuesta a `window:close-request`: si ya no queda nada sin guardar. */
@@ -94,12 +109,35 @@ const isEntryKind: Guard<EntryKind> = (value): value is EntryKind =>
 
 const isBoolean: Guard<boolean> = (value): value is boolean => typeof value === 'boolean';
 
+export const isEditorMode: Guard<EditorMode> = (value): value is EditorMode =>
+  EDITOR_MODES.some((mode) => mode === value);
+
+const isBytes: Guard<Uint8Array> = (value): value is Uint8Array => value instanceof Uint8Array;
+
+const isWebUrl: Guard<string> = (value): value is string =>
+  typeof value === 'string' && URL.canParse(value) && /^https?:$/.test(new URL(value).protocol);
+
+const isOpenableUrl: Guard<string> = (value): value is string =>
+  isWebUrl(value) || (typeof value === 'string' && /^mailto:/i.test(value) && URL.canParse(value));
+
+const isLinkTarget: Guard<LinkTarget> = (value): value is LinkTarget =>
+  typeof value === 'object' &&
+  value !== null &&
+  'kind' in value &&
+  (value.kind === 'wikilink' || value.kind === 'markdown') &&
+  'target' in value &&
+  typeof value.target === 'string';
+
+const isLinkTargets: Guard<LinkTarget[]> = (value): value is LinkTarget[] =>
+  Array.isArray(value) && value.every(isLinkTarget);
+
 export const isLanguage: Guard<Language> = (value): value is Language =>
   LANGUAGES.some((language) => language === value);
 
 const ARGUMENT_GUARDS: { [C in IpcChannel]: Guards<IpcArgs<C>> } = {
   'settings:get': [],
   'settings:set-language': [isLanguage],
+  'settings:set-editor-mode': [isEditorMode],
   'vault:pick': [],
   'vault:create': [],
   'vault:open-recent': [isPath],
@@ -112,6 +150,12 @@ const ARGUMENT_GUARDS: { [C in IpcChannel]: Guards<IpcArgs<C>> } = {
   'entry:rename': [isPath, isPath],
   'entry:move': [isPath, isFolder],
   'entry:trash': [isPath],
+  'entry:reveal': [isPath],
+  'link:resolve': [isPath, isLinkTargets],
+  'attachment:save': [isText, isText, isBytes],
+  'attachment:set-folder': [isFolder],
+  'web:open': [isOpenableUrl],
+  'web:load-image': [isWebUrl],
   'index:rebuild': [],
   'window:close-reply': [isBoolean],
 };

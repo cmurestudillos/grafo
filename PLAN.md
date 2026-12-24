@@ -33,16 +33,17 @@ Terminada cuando: el índice coincide con los archivos tras cambios y tras regen
 
 ## Fase 4. Live preview y lectura
 
-- [ ] Modos live preview y lectura
-- [ ] Embeds, callouts, footnotes, tareas y tablas
-- [ ] KaTeX, Mermaid y Shiki
-- [ ] Adjuntos: pegar y arrastrar imágenes
-- [ ] HTML de las notas saneado
+- [x] Modos live preview y lectura
+- [x] Embeds, callouts, footnotes, tareas y tablas
+- [x] KaTeX, Mermaid y Shiki
+- [x] Adjuntos: pegar y arrastrar imágenes
+- [x] HTML de las notas saneado
 
 Terminada cuando: una nota de muestra con toda la sintaxis se ve bien en los tres modos.
 
 ## Fase 5. Enlaces
 
+- [ ] Distinguir los enlaces rotos también en live preview
 - [ ] Backlinks con contexto, enlaces salientes y menciones sin enlazar
 - [ ] Autocompletado de enlaces y crear nota desde un enlace roto
 - [ ] Renombrar y mover con actualización de enlaces y copia previa
@@ -102,6 +103,7 @@ Terminada cuando: un plugin de ejemplo registra un comando, una vista y un post-
 ## Fase 12. Rendimiento y empaquetado
 
 - [ ] Bóveda sintética de 10.000 notas y mediciones
+- [ ] Modo lectura con notas enormes: una de 320 KB, con 4.000 tablas y fórmulas, tarda unos 8 s
 - [ ] electron-builder para macOS, Windows y Linux
 
 Decisiones pendientes: firma de los instaladores; cómo verificar Windows y Linux.

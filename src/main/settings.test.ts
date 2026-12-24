@@ -19,7 +19,7 @@ afterEach(async () => {
 describe('SettingsStore', () => {
   it('empieza con valores por defecto', async () => {
     const store = await SettingsStore.load(file, 'es');
-    expect(store.current).toEqual({ language: 'es', recentVaults: [] });
+    expect(store.current).toEqual({ language: 'es', editorMode: 'live', recentVaults: [] });
   });
 
   it('conserva los cambios al volver a cargar', async () => {
@@ -28,6 +28,7 @@ describe('SettingsStore', () => {
     await store.rememberVault('/notas/trabajo', 5);
     expect((await SettingsStore.load(file, 'es')).current).toEqual({
       language: 'en',
+      editorMode: 'live',
       recentVaults: [{ path: '/notas/trabajo', name: 'trabajo', lastOpened: 5 }],
     });
   });
@@ -42,6 +43,18 @@ describe('SettingsStore', () => {
     const store = await SettingsStore.load(file, 'es');
     for (let i = 0; i < MAX_RECENT_VAULTS + 3; i++) await store.rememberVault(`/v${i}`);
     expect(store.current.recentVaults).toHaveLength(MAX_RECENT_VAULTS);
+  });
+
+  it('conserva la carpeta de adjuntos al reabrir la bóveda y al moverla', async () => {
+    const store = await SettingsStore.load(file, 'es');
+    await store.rememberVault('/a');
+    expect(store.attachmentFolder('/a')).toBeUndefined();
+    await store.setAttachmentFolder('/a', 'medios/fotos');
+    await store.rememberVault('/a');
+    await store.relocateAttachments('/a', 'otra', 'x');
+    expect(store.attachmentFolder('/a')).toBe('medios/fotos');
+    await store.relocateAttachments('/a', 'medios', 'archivo');
+    expect((await SettingsStore.load(file, 'es')).attachmentFolder('/a')).toBe('archivo/fotos');
   });
 
   it('olvida una bóveda', async () => {
@@ -63,7 +76,7 @@ describe('SettingsStore', () => {
     async (content) => {
       await writeFile(file, content);
       const store = await SettingsStore.load(file, 'es');
-      expect(store.current).toEqual({ language: 'es', recentVaults: [] });
+      expect(store.current).toEqual({ language: 'es', editorMode: 'live', recentVaults: [] });
     },
   );
 });

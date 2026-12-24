@@ -168,3 +168,20 @@ describe('encabezados, bloques y callouts', () => {
     ]);
   });
 });
+
+describe('fórmulas', () => {
+  it.each(['$[[a]] #b$', '$$[[a]] #b$$', '$$\n[[a]] #b\n$$', '$\\$ [[a]] #b$'])(
+    'no busca enlaces ni tags dentro de %j',
+    (text) => {
+      expect(parseNote(text)).toMatchObject({ links: [], tags: [] });
+    },
+  );
+
+  it.each(['cuesta $5 [[a]] #b y $10', '$ [[a]] #b $', '\\$[[a]] #b$', '$5 [[a]] #b'])(
+    'no confunde con una fórmula %j',
+    (text) => {
+      expect(parseNote(text).links).toHaveLength(1);
+      expect(parseNote(text).tags).toEqual(['b']);
+    },
+  );
+});

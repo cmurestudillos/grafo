@@ -2,12 +2,15 @@ import { join } from 'node:path';
 import { app, BrowserWindow } from 'electron';
 import { languageFromLocale, messagesFor } from '../shared/i18n';
 import { registerIpc } from './ipc';
+import { registerImageScheme, serveImages } from './images';
 import { SettingsStore } from './settings';
 import { createMainWindow } from './window';
 
 // Los tests e2e usan su propia carpeta para no tocar las preferencias reales.
 const testUserData = process.env['GRAFO_USER_DATA'];
 if (testUserData !== undefined) app.setPath('userData', testUserData);
+
+registerImageScheme();
 
 async function start(): Promise<void> {
   await app.whenReady();
@@ -16,6 +19,7 @@ async function start(): Promise<void> {
     languageFromLocale(app.getLocale()),
   );
   const vault = registerIpc(settings, join(app.getPath('userData'), 'indexes'));
+  serveImages(() => vault.root);
   const openWindow = (): void => {
     createMainWindow(() => messagesFor(settings.current.language));
   };

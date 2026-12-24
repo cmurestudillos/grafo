@@ -1,16 +1,23 @@
 export const LANGUAGES = ['es', 'en'] as const;
 export type Language = (typeof LANGUAGES)[number];
 
+export const EDITOR_MODES = ['source', 'live', 'reading'] as const;
+export type EditorMode = (typeof EDITOR_MODES)[number];
+
 export interface RecentVault {
   /** Ruta absoluta en el sistema del usuario. */
   path: string;
   name: string;
   /** Milisegundos desde la época Unix. */
   lastOpened: number;
+  /** Relativa a la bóveda. Sin ella, se elige al guardar el primer adjunto. */
+  attachmentFolder?: string;
 }
 
 export interface AppSettings {
   language: Language;
+  /** Último modo usado: las notas se abren en él. */
+  editorMode: EditorMode;
   recentVaults: RecentVault[];
 }
 

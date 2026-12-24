@@ -7,6 +7,7 @@ describe('parseIpcArgs', () => {
     expect(parseIpcArgs('settings:set-language', ['en'])).toEqual(['en']);
     expect(parseIpcArgs('vault:open-recent', ['/notas'])).toEqual(['/notas']);
     expect(parseIpcArgs('entry:move', ['a.md', ''])).toEqual(['a.md', '']);
+    expect(parseIpcArgs('web:open', ['mailto:a@b.c'])).toEqual(['mailto:a@b.c']);
     expect(parseIpcArgs('note:save', ['a.md', '', null])).toEqual(['a.md', '', null]);
   });
 
@@ -19,6 +20,12 @@ describe('parseIpcArgs', () => {
     ['ruta vacía al leer', 'note:read', ['']],
     ['versión que no es texto', 'note:save', ['a.md', '', 1]],
     ['argumentos al regenerar', 'index:rebuild', ['/otra']],
+    ['modo desconocido', 'settings:set-editor-mode', ['zen']],
+    ['bytes que no lo son', 'attachment:save', ['a.png', 'image/png', [1]]],
+    ['enlaces mal formados', 'link:resolve', ['a.md', [{ kind: 'otro', target: 'b' }]]],
+    ['archivo local como web', 'web:open', ['file:///etc/passwd']],
+    ['script como web', 'web:open', ['javascript:alert(1)']],
+    ['correo como imagen', 'web:load-image', ['mailto:a@b.c']],
     ['argumentos de menos', 'vault:open-recent', []],
     ['argumentos de más', 'settings:get', ['x']],
   ] as const)('rechaza: %s', (_case, channel, args) => {

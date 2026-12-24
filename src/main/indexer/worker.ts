@@ -2,7 +2,7 @@
 import { parentPort, workerData } from 'node:worker_threads';
 import type { IndexStatus } from '../../shared/types';
 import { isDamaged } from './database';
-import type { IndexRequest, IndexWorkerData } from './indexer';
+import type { IndexMessage, IndexRequest, IndexWorkerData } from './indexer';
 import { VaultIndex, type SyncOptions } from './vaultIndex';
 
 if (!parentPort) throw new Error('Este archivo solo funciona como worker');
@@ -17,7 +17,7 @@ let closing = false;
 let running = false;
 
 const publish = (status: IndexStatus): void => {
-  port.postMessage(status);
+  port.postMessage({ type: 'status', status } satisfies IndexMessage);
 };
 const options: SyncOptions = {
   onProgress: (done, total) => {
@@ -79,6 +79,18 @@ port.on('message', (request: IndexRequest) => {
     case 'rebuild':
       rebuild = true;
       break;
+    case 'resolve': {
+      const { id, source, links } = request;
+      let paths: (string | null)[];
+      try {
+        paths = index?.resolve(source, links) ?? links.map(() => null);
+      } catch (error) {
+        console.error('[index]', error);
+        paths = links.map(() => null);
+      }
+      port.postMessage({ type: 'resolved', id, paths } satisfies IndexMessage);
+      return;
+    }
     case 'close':
       closing = true;
       if (!running) finish();

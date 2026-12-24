@@ -175,6 +175,12 @@ export function FileTree({ listing, messages }: Props) {
       { label: messages.newNote, run: () => void actions.createEntry('note', folder) },
       { label: messages.newFolder, run: () => void actions.createEntry('folder', folder) },
     ];
+    if (row?.kind !== 'note') {
+      items.push({
+        label: messages.useForAttachments,
+        run: () => void actions.setAttachmentFolder(folder),
+      });
+    }
     if (row) {
       items.push(
         {

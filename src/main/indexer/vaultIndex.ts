@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setImmediate } from 'node:timers/promises';
 import type Database from 'better-sqlite3';
-import { createLinkResolver, type LinkTarget } from '../../shared/links';
+import { createLinkResolver, type LinkResolver, type LinkTarget } from '../../shared/links';
 import { parseNote, type ParsedNote } from '../../shared/parser';
 import { foldCase } from '../../shared/paths';
 import type { IndexStats } from '../../shared/types';
@@ -38,6 +38,8 @@ export class VaultIndex {
   #database: Database.Database;
   /** Han cambiado los archivos o los aliases: cualquier enlace puede tener otro destino. */
   #targetsChanged = true;
+  /** Se rehace cuando cambian los archivos o los aliases. */
+  #resolver: LinkResolver | null = null;
 
   constructor(root: string, file: string) {
     this.#root = root;
@@ -61,7 +63,7 @@ export class VaultIndex {
       );
       for (const [path, { isNote }] of added) insert.run(path, isNote ? 1 : 0);
     });
-    if (removed.length > 0 || added.length > 0) this.#targetsChanged = true;
+    if (removed.length > 0 || added.length > 0) this.#invalidateTargets();
 
     const pending = [...onDisk]
       .filter(([path, file]) => {
@@ -87,7 +89,7 @@ export class VaultIndex {
     this.close();
     deleteDatabase(this.#file);
     this.#database = openDatabase(this.#file);
-    this.#targetsChanged = true;
+    this.#invalidateTargets();
     await this.scan(new Set(), options);
   }
 
@@ -103,8 +105,30 @@ export class VaultIndex {
       .get() as IndexStats;
   }
 
+  resolve(source: string, links: readonly LinkTarget[]): (string | null)[] {
+    this.#resolver ??= this.#createResolver();
+    const resolver = this.#resolver;
+    return links.map((link) => resolver(link, source));
+  }
+
   close(): void {
     this.#database.close();
+  }
+
+  #invalidateTargets(): void {
+    this.#targetsChanged = true;
+    this.#resolver = null;
+  }
+
+  #createResolver(): LinkResolver {
+    return createLinkResolver({
+      files: this.#files().map(({ path }) => path),
+      aliases: this.#database
+        .prepare<[], { alias: string; path: string }>(
+          'SELECT name AS alias, path FROM aliases JOIN files ON files.id = file_id',
+        )
+        .all(),
+    });
   }
 
   #files(): FileRow[] {
@@ -165,7 +189,7 @@ export class VaultIndex {
       .pluck()
       .all(id);
     const aliases = note?.aliases ?? [];
-    if (JSON.stringify(aliases) !== JSON.stringify(aliasesBefore)) this.#targetsChanged = true;
+    if (JSON.stringify(aliases) !== JSON.stringify(aliasesBefore)) this.#invalidateTargets();
 
     database.prepare('DELETE FROM links WHERE source_id = ?').run(id);
     for (const table of ['tags', 'aliases', 'headings', 'blocks']) {
@@ -208,14 +232,8 @@ export class VaultIndex {
     if (links.length === 0) return;
 
     const ids = new Map(this.#files().map(({ id, path }) => [path, id]));
-    const resolve = createLinkResolver({
-      files: ids.keys(),
-      aliases: this.#database
-        .prepare<[], { alias: string; path: string }>(
-          'SELECT name AS alias, path FROM aliases JOIN files ON files.id = file_id',
-        )
-        .all(),
-    });
+    this.#resolver ??= this.#createResolver();
+    const resolve = this.#resolver;
     this.#transaction(() => {
       const update = this.#database.prepare('UPDATE links SET target_id = ? WHERE rowid = ?');
       for (const { rowid, source, target_id, ...link } of links) {

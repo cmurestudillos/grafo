@@ -6,7 +6,7 @@ const CSP = [
   "default-src 'none'",
   "script-src 'self'",
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data:",
+  "img-src 'self' data: grafo-file:",
   "font-src 'self'",
 ].join('; ');
 
@@ -35,5 +35,9 @@ export default defineConfig({
       },
     },
   },
-  renderer: { plugins: [react(), contentSecurityPolicy()] },
+  renderer: {
+    plugins: [react(), contentSecurityPolicy()],
+    // Las fuentes de KaTeX van en archivos: la CSP no admite fuentes `data:`.
+    build: { assetsInlineLimit: 0 },
+  },
 });

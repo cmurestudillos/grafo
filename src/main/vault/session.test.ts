@@ -81,14 +81,32 @@ describe('VaultSession', () => {
         async () => {
           await writeFile(join(root, `externa ${attempt++}.md`), '');
           expect(changes.at(-1)?.listing?.notes.length).toBeGreaterThan(1);
+          expect(index.sync).toHaveBeenCalledWith(
+            expect.arrayContaining([expect.stringMatching(/^externa/)]),
+            true,
+          );
         },
         { timeout: 5_000, interval: 200 },
       );
       expect(index.open).toHaveBeenCalledWith(root);
-      expect(index.sync).toHaveBeenCalledWith(
-        expect.arrayContaining([expect.stringMatching(/^externa/)]),
-        true,
-      );
+    } finally {
+      await session.close();
+    }
+  });
+
+  it('no pierde las notas creadas mientras el watcher arranca', async () => {
+    const onChange = vi.fn<(change: VaultChange) => void>();
+    const index = fakeIndex();
+    index.open.mockImplementation(() => writeFile(join(root, 'temprana.md'), ''));
+    const session = new VaultSession({ onChange, onWatchError: vi.fn() }, index);
+    const { notes } = await session.open(root);
+    expect(notes.map(({ path }) => path)).toEqual(['a.md']);
+    try {
+      await vi.waitFor(() => {
+        const listed = onChange.mock.calls.at(-1)?.[0].listing?.notes.map(({ path }) => path);
+        expect(listed).toEqual(['a.md', 'temprana.md']);
+      }, 3_000);
+      expect(index.sync).toHaveBeenCalledWith([], true);
     } finally {
       await session.close();
     }

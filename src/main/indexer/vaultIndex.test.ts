@@ -234,3 +234,20 @@ describe('VaultIndex', () => {
     expect(index.stats()).toMatchObject({ notes: 3, tags: 3 });
   });
 });
+
+it('resuelve enlaces con los archivos y aliases del momento', async () => {
+  const resolve = (...targets: string[]): (string | null)[] =>
+    index.resolve(
+      'origen.md',
+      targets.map((target) => ({ kind: 'wikilink', target })),
+    );
+  await write('origen.md', '');
+  await index.scan();
+  expect(resolve('nueva', 'mote', '')).toEqual([null, null, 'origen.md']);
+  await write('nueva.md', '---\naliases: [mote]\n---');
+  await index.scan();
+  expect(resolve('nueva', 'mote')).toEqual(['nueva.md', 'nueva.md']);
+  await write('nueva.md', 'sin alias');
+  await index.update(new Set(['nueva.md']));
+  expect(resolve('nueva', 'mote')).toEqual(['nueva.md', null]);
+});

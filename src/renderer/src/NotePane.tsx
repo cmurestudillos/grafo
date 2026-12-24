@@ -1,5 +1,6 @@
 import type { Messages } from '../../shared/i18n';
 import { noteNameOf } from '../../shared/paths';
+import { EDITOR_MODES } from '../../shared/types';
 import { Editor } from './Editor';
 import type { NoteState } from './noteSession';
 import { useAppStore } from './store';
@@ -10,7 +11,9 @@ interface Props {
 }
 
 export function NotePane({ note, messages }: Props) {
-  const { editNote } = useAppStore.getState();
+  const mode = useAppStore((state) => state.settings?.editorMode ?? 'live');
+  const jump = useAppStore((state) => state.jump);
+  const { editNote, setEditorMode } = useAppStore.getState();
   const name = noteNameOf(note.path);
 
   return (
@@ -18,12 +21,27 @@ export function NotePane({ note, messages }: Props) {
       <header>
         <h2>{name}</h2>
         <small role="status">{messages.saveStatus[note.status]}</small>
+        <div className="modes" role="group" aria-label={messages.editorMode}>
+          {EDITOR_MODES.map((option) => (
+            <button
+              key={option}
+              type="button"
+              aria-pressed={option === mode}
+              onClick={() => void setEditorMode(option)}
+            >
+              {messages.editorModes[option]}
+            </button>
+          ))}
+        </div>
       </header>
       <SaveProblem note={note} messages={messages} />
       <Editor
         text={note.text}
         revision={note.revision}
         label={messages.editorLabel(name)}
+        path={note.path}
+        mode={mode}
+        jump={jump}
         onEdit={editNote}
       />
     </section>

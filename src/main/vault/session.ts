@@ -44,10 +44,16 @@ export class VaultSession {
       await this.#index.open(root);
       // Lo que cambie mientras el watcher arranca no genera ningún aviso.
       void watcher.ready.then(() => {
-        if (this.#watcher === watcher) this.#index.sync([], true);
+        if (this.#watcher !== watcher) return;
+        this.#publish(root, { structure: true, changedNotes: [], attachments: true });
       });
       return listing;
     });
+  }
+
+  /** Para leer sin esperar a la cola, como hacen las imágenes. `null` si no hay bóveda abierta. */
+  get root(): string | null {
+    return this.#root;
   }
 
   close(): Promise<void> {

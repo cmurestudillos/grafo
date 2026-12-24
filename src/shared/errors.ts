@@ -13,6 +13,8 @@ export const ERROR_CODES = [
   'trash-failed',
   'disk-full',
   'note-not-text',
+  'attachment-too-large',
+  'image-not-loaded',
   'unexpected',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];

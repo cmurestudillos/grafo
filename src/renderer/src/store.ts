@@ -1,9 +1,12 @@
 import { create } from 'zustand';
 import type { ErrorCode } from '../../shared/errors';
 import type { IpcArgs, IpcChannel, IpcResult } from '../../shared/ipc';
-import { isInside, noteNameOf, parentOf, relocatePath } from '../../shared/paths';
+import type { LinkTarget } from '../../shared/links';
+import type { LinkText } from '../../shared/parser/linkText';
+import { isInside, NOTE_EXTENSION, noteNameOf, parentOf, relocatePath } from '../../shared/paths';
 import type {
   AppSettings,
+  EditorMode,
   EntryChange,
   EntryKind,
   IndexStatus,
@@ -15,9 +18,14 @@ import { NoteSession, type ConflictChoice, type NoteState } from './noteSession'
 
 /** Aviso informativo, que no es un error. */
 export interface Notice {
-  kind: 'links-not-updated' | 'copy-saved';
+  kind: 'links-not-updated' | 'copy-saved' | 'broken-link' | 'attachment-folder';
   name: string;
 }
+
+/** Parte de una nota: un encabezado o un bloque. */
+export type Subpath = Pick<LinkText, 'heading' | 'block'>;
+
+const MAX_ATTACHMENT_BYTES = 100 * 1024 * 1024;
 
 interface AppState {
   /** `null` hasta que main responde con las preferencias. */
@@ -32,11 +40,14 @@ interface AppState {
   note: NoteState | null;
   /** Identifica cada apertura: renombrar cambia la ruta, pero no debe reiniciar el editor. */
   noteId: number;
+  /** Parte de la nota abierta a la que hay que ir. Cada petición es un objeto distinto. */
+  jump: Subpath | null;
   expanded: ReadonlySet<string>;
   /** Elemento cuyo nombre se está editando. `isNew` si se acaba de crear. */
   renaming: { path: string; isNew: boolean } | null;
   loadSettings: () => Promise<void>;
   setLanguage: (language: Language) => Promise<void>;
+  setEditorMode: (mode: EditorMode) => Promise<void>;
   pickVault: () => Promise<void>;
   createVault: () => Promise<void>;
   openRecent: (path: string) => Promise<void>;
@@ -45,6 +56,14 @@ interface AppState {
   rebuildIndex: () => Promise<void>;
   openNote: (path: string) => Promise<void>;
   editNote: (snapshot: () => string) => void;
+  /** Abre el destino de un enlace escrito en la nota `source`. */
+  followLink: (source: string, link: LinkTarget & Subpath) => Promise<void>;
+  openWeb: (url: string) => Promise<void>;
+  /** Descarga una imagen de internet. `null` si no se ha podido. */
+  loadWebImage: (url: string) => Promise<string | null>;
+  /** Guarda una imagen pegada o arrastrada y devuelve su ruta, o `null` si no se ha podido. */
+  saveImage: (file: File) => Promise<string | null>;
+  setAttachmentFolder: (folder: string) => Promise<void>;
   retrySave: () => Promise<void>;
   discardChanges: () => Promise<void>;
   resolveConflict: (choice: ConflictChoice) => Promise<void>;
@@ -134,6 +153,7 @@ export const useAppStore = create<AppState>()((set, get) => {
     notice: null,
     note: null,
     noteId: 0,
+    jump: null,
     expanded: new Set(),
     renaming: null,
     loadSettings: async () => {
@@ -142,6 +162,10 @@ export const useAppStore = create<AppState>()((set, get) => {
     },
     setLanguage: async (language) => {
       const settings = await call('settings:set-language', language);
+      if (settings) set({ settings });
+    },
+    setEditorMode: async (mode) => {
+      const settings = await call('settings:set-editor-mode', mode);
       if (settings) set({ settings });
     },
     pickVault: () => open(() => call('vault:pick')),
@@ -206,10 +230,40 @@ export const useAppStore = create<AppState>()((set, get) => {
         },
       );
       session = opened;
-      set({ note: opened.state, noteId: request });
+      set({ note: opened.state, noteId: request, jump: null });
     },
     editNote: (snapshot) => {
       session?.edit(snapshot);
+    },
+    followLink: async (source, { kind, target, heading, block }) => {
+      const paths = await call('link:resolve', source, [{ kind, target }]);
+      if (!paths) return;
+      const path = paths[0] ?? null;
+      if (path === null) {
+        set({ notice: { kind: 'broken-link', name: target } });
+      } else if (NOTE_EXTENSION.test(path)) {
+        await get().openNote(path);
+        const isOpen = get().note?.path === path;
+        if (isOpen && (heading !== null || block !== null)) set({ jump: { heading, block } });
+      } else {
+        await call('entry:reveal', path);
+      }
+    },
+    openWeb: async (url) => {
+      await call('web:open', url);
+    },
+    loadWebImage: async (url) => (await call('web:load-image', url)) ?? null,
+    saveImage: async (file) => {
+      if (file.size > MAX_ATTACHMENT_BYTES) {
+        set({ error: 'attachment-too-large' });
+        return null;
+      }
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      return (await call('attachment:save', file.name, file.type, bytes)) ?? null;
+    },
+    setAttachmentFolder: async (folder) => {
+      const settings = await call('attachment:set-folder', folder);
+      if (settings) set({ settings, notice: { kind: 'attachment-folder', name: folder } });
     },
     retrySave: async () => {
       await session?.flush();

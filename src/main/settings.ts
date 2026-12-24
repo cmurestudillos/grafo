@@ -1,7 +1,8 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { basename, dirname } from 'node:path';
-import { isLanguage } from '../shared/ipc';
-import type { AppSettings, Language, RecentVault } from '../shared/types';
+import { isEditorMode, isLanguage } from '../shared/ipc';
+import { relocatePath } from '../shared/paths';
+import type { AppSettings, EditorMode, Language, RecentVault } from '../shared/types';
 
 export const MAX_RECENT_VAULTS = 10;
 
@@ -34,8 +35,39 @@ export class SettingsStore {
     return this.#update({ ...this.#settings, language });
   }
 
+  setEditorMode(editorMode: EditorMode): Promise<AppSettings> {
+    return this.#update({ ...this.#settings, editorMode });
+  }
+
+  attachmentFolder(path: string): string | undefined {
+    return this.#settings.recentVaults.find((recent) => recent.path === path)?.attachmentFolder;
+  }
+
+  setAttachmentFolder(path: string, attachmentFolder: string): Promise<AppSettings> {
+    return this.#update({
+      ...this.#settings,
+      recentVaults: this.#settings.recentVaults.map((recent) =>
+        recent.path === path ? { ...recent, attachmentFolder } : recent,
+      ),
+    });
+  }
+
+  /** La carpeta de adjuntos sigue siendo la misma aunque cambie de nombre o de sitio. */
+  async relocateAttachments(path: string, from: string, to: string): Promise<void> {
+    const folder = this.attachmentFolder(path);
+    if (folder === undefined || folder === '') return;
+    const relocated = relocatePath(folder, from, to);
+    if (relocated !== folder) await this.setAttachmentFolder(path, relocated);
+  }
+
   rememberVault(path: string, now = Date.now()): Promise<AppSettings> {
-    const vault: RecentVault = { path, name: vaultName(path), lastOpened: now };
+    const attachmentFolder = this.attachmentFolder(path);
+    const vault: RecentVault = {
+      path,
+      name: vaultName(path),
+      lastOpened: now,
+      ...(attachmentFolder !== undefined && { attachmentFolder }),
+    };
     const others = this.#settings.recentVaults.filter((recent) => recent.path !== path);
     return this.#update({
       ...this.#settings,
@@ -81,6 +113,7 @@ function parseSettings(stored: unknown, defaultLanguage: Language): AppSettings 
   const recents = Array.isArray(source['recentVaults']) ? source['recentVaults'] : [];
   return {
     language: isLanguage(source['language']) ? source['language'] : defaultLanguage,
+    editorMode: isEditorMode(source['editorMode']) ? source['editorMode'] : 'live',
     recentVaults: recents.filter(isRecentVault).slice(0, MAX_RECENT_VAULTS),
   };
 }
@@ -94,6 +127,7 @@ function isRecentVault(value: unknown): value is RecentVault {
     isRecord(value) &&
     typeof value['path'] === 'string' &&
     typeof value['name'] === 'string' &&
-    typeof value['lastOpened'] === 'number'
+    typeof value['lastOpened'] === 'number' &&
+    (value['attachmentFolder'] === undefined || typeof value['attachmentFolder'] === 'string')
   );
 }

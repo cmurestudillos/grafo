@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
-import { messagesFor } from '../../shared/i18n';
+import { messagesFor, type Messages } from '../../shared/i18n';
 import { CloseIcon } from './icons';
-import { useAppStore } from './store';
+import { useAppStore, type Notice } from './store';
 import { VaultView } from './VaultView';
 import { WelcomeView } from './WelcomeView';
 
@@ -46,11 +46,7 @@ export function App() {
       )}
       {notice && (
         <div className="notice info" role="status">
-          <span>
-            {notice.kind === 'copy-saved'
-              ? messages.savedAsCopy(notice.name)
-              : messages.linksNotUpdated(notice.name)}
-          </span>
+          <span>{noticeText(notice, messages)}</span>
           <button
             type="button"
             className="icon-button"
@@ -68,4 +64,17 @@ export function App() {
       )}
     </div>
   );
+}
+
+function noticeText({ kind, name }: Notice, messages: Messages): string {
+  switch (kind) {
+    case 'copy-saved':
+      return messages.savedAsCopy(name);
+    case 'links-not-updated':
+      return messages.linksNotUpdated(name);
+    case 'broken-link':
+      return messages.brokenLink(name);
+    case 'attachment-folder':
+      return messages.attachmentFolderSet(name);
+  }
 }

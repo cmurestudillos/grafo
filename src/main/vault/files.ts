@@ -111,6 +111,26 @@ export async function saveCopy(
   );
 }
 
+/** Guarda un adjunto con un nombre libre dentro de `folder`, que se crea si hace falta. */
+export async function saveAttachment(
+  root: string,
+  folder: string,
+  name: string,
+  extension: string,
+  bytes: Uint8Array,
+): Promise<string> {
+  await createMissingFolders(root, folder);
+  return createWithFreeName(root, folder, name, extension, (file) =>
+    writeFile(file, bytes, { flag: 'wx' }),
+  );
+}
+
+export async function readAttachment(root: string, path: string): Promise<Buffer> {
+  const bytes = await readRegularFile(await resolveEntry(root, path));
+  if (bytes === null) throw new GrafoError('entry-not-found');
+  return bytes;
+}
+
 export function createEntry(
   root: string,
   kind: EntryKind,

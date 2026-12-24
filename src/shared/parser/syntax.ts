@@ -1,4 +1,4 @@
-/** Plugin de remark con la sintaxis propia de las notas: wikilinks, embeds y tags. */
+/** Plugin de remark con la sintaxis propia de las notas: wikilinks, embeds, tags y `$fórmulas$`. */
 import type { Extension as FromMarkdownExtension } from 'mdast-util-from-markdown';
 import type { Literal } from 'mdast';
 import type { Code, Construct, Extension, State } from 'micromark-util-types';
@@ -31,11 +31,14 @@ declare module 'micromark-util-types' {
   interface TokenTypeMap {
     wikilink: 'wikilink';
     tag: 'tag';
+    dollarMath: 'dollarMath';
   }
 }
 
 const EXCLAMATION = 33;
 const HASH = 35;
+const DOLLAR = 36;
+const BACKSLASH = 92;
 const OPEN = 91;
 const CLOSE = 93;
 
@@ -113,6 +116,48 @@ const tag: Construct = {
   },
 };
 
+/**
+ * `$x$`. El contenido no empieza ni acaba en espacio y detrás no va una cifra, para no confundir
+ * precios como «entre $5 y $10» con fórmulas.
+ */
+const dollarMath: Construct = {
+  name: 'dollarMath',
+  previous: (code) => code !== DOLLAR,
+  tokenize(effects, ok, nok) {
+    let afterSpace = false;
+    const isSpace = (code: Code): boolean => code === 32 || (code !== null && code < 0);
+    const start: State = (code) => {
+      effects.enter('dollarMath');
+      effects.consume(code);
+      return first;
+    };
+    const first: State = (code) => (code === DOLLAR || isSpace(code) ? nok(code) : content(code));
+    const content: State = (code) => {
+      if (isLineEnd(code)) return nok(code);
+      if (code === DOLLAR) {
+        if (afterSpace) return nok(code);
+        effects.consume(code);
+        return after;
+      }
+      afterSpace = isSpace(code);
+      effects.consume(code);
+      return code === BACKSLASH ? escaped : content;
+    };
+    const escaped: State = (code) => {
+      if (isLineEnd(code)) return nok(code);
+      afterSpace = false;
+      effects.consume(code);
+      return content;
+    };
+    const after: State = (code) => {
+      if (code === DOLLAR || (code !== null && code >= 48 && code <= 57)) return nok(code);
+      effects.exit('dollarMath');
+      return ok(code);
+    };
+    return start;
+  },
+};
+
 function isTagCode(code: number): boolean {
   if (code < 0) return false;
   // Los emojis llegan partidos en dos mitades.
@@ -121,7 +166,7 @@ function isTagCode(code: number): boolean {
 }
 
 const syntax: Extension = {
-  text: { [EXCLAMATION]: wikilink, [OPEN]: wikilink, [HASH]: tag },
+  text: { [EXCLAMATION]: wikilink, [OPEN]: wikilink, [HASH]: tag, [DOLLAR]: dollarMath },
 };
 
 const fromMarkdown: FromMarkdownExtension = {
@@ -135,12 +180,18 @@ const fromMarkdown: FromMarkdownExtension = {
     tag(token) {
       this.enter({ type: 'tag', value: this.sliceSerialize(token).slice(1) }, token);
     },
+    dollarMath(token) {
+      this.enter({ type: 'inlineMath', value: this.sliceSerialize(token).slice(1, -1) }, token);
+    },
   },
   exit: {
     wikilink(token) {
       this.exit(token);
     },
     tag(token) {
+      this.exit(token);
+    },
+    dollarMath(token) {
       this.exit(token);
     },
   },

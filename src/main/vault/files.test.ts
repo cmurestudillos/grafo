@@ -15,9 +15,11 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   createEntry,
   moveEntry,
+  readAttachment,
   readNote,
   renameEntry,
   resolveEntry,
+  saveAttachment,
   saveCopy,
   saveNote,
 } from './files';
@@ -188,5 +190,31 @@ describe('crear, renombrar y mover', () => {
 
   it.each(['../b', '.b', 'a/b', ''])('rechaza el nombre %j', async (name) => {
     await expect(renameEntry(root, 'a.md', name)).rejects.toMatchObject({ code: 'invalid-name' });
+  });
+});
+
+describe('adjuntos', () => {
+  const save = (folder: string, content: string): Promise<string> =>
+    saveAttachment(root, folder, 'foto', '.png', Buffer.from(content));
+
+  it('crea la carpeta y no sobrescribe', async () => {
+    expect(await save('medios/fotos', 'uno')).toBe('medios/fotos/foto.png');
+    expect(await save('medios/fotos', 'dos')).toBe('medios/fotos/foto 2.png');
+    expect(await disk('medios/fotos/foto.png')).toBe('uno');
+    expect((await readAttachment(root, 'medios/fotos/foto 2.png')).toString()).toBe('dos');
+    expect(await save('', 'raíz')).toBe('foto.png');
+  });
+
+  it('no escribe ni lee fuera de la bóveda', async () => {
+    await writeFile(join(base, 'fuera.png'), 'x');
+    await expect(save('../otra', 'x')).rejects.toThrow('invalid-request');
+    await expect(readAttachment(root, '../fuera.png')).rejects.toThrow('invalid-request');
+    await expect(readAttachment(root, 'nada.png')).rejects.toThrow('entry-not-found');
+  });
+
+  it.skipIf(isWindows)('no sigue enlaces simbólicos', async () => {
+    await writeFile(join(base, 'fuera.png'), 'x');
+    await symlink(join(base, 'fuera.png'), join(root, 'enlace.png'));
+    await expect(readAttachment(root, 'enlace.png')).rejects.toThrow('invalid-request');
   });
 });

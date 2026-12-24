@@ -180,3 +180,30 @@ Acordadas en la fase 3, el 2026-12-23:
   tres últimas solo por sus tipos.
 - **`package-lock.json` fuera del repositorio:** elección del usuario. Cada instalación puede traer
   versiones distintas dentro de los rangos de `package.json`.
+
+Acordadas en la fase 4, el 2026-12-24:
+
+- **Adjuntos:** carpeta única, `adjuntos` en la raíz de la bóveda (`attachments` en inglés). Se
+  cambia por bóveda desde el menú contextual de una carpeta y se guarda en las preferencias de la
+  aplicación. Motivo: elección del usuario; mover notas no afecta a las imágenes.
+- **Imágenes de internet:** bloqueadas, con un botón para cargar cada una. Las descarga main sin
+  cookies; la interfaz no tiene acceso a la red. Motivo: elección del usuario, por privacidad.
+- **Modo inicial:** live preview. Después se recuerda el último modo usado. Motivo: elección del
+  usuario.
+- **HTML de las notas:** se sanea con una lista blanca, sin scripts, estilos, clases ni marcos.
+- **Imágenes de la bóveda:** se sirven con el protocolo propio `grafo-file:`, de solo lectura y
+  limitado a imágenes de la bóveda abierta.
+- **Mermaid:** cada diagrama se muestra como una imagen, para que su SVG quede aislado.
+- **Shiki:** motor de expresiones regulares de JavaScript. Motivo: el de WebAssembly obligaría a
+  relajar la CSP.
+- **Fórmulas `$…$`:** no empiezan ni acaban en espacio y detrás no va una cifra, para no confundirlas
+  con precios.
+- **Live preview:** los bloques (código, tablas, callouts, fórmulas, HTML) se pintan enteros y
+  muestran su texto cuando el cursor entra en ellos.
+- **Enlaces a archivos que no son notas ni imágenes:** se muestran en el explorador del sistema, sin
+  abrirlos. Motivo: podrían ser ejecutables.
+- **Dependencias añadidas:** `remark-math`, `remark-rehype`, `rehype-raw`, `rehype-sanitize` y
+  `hast-util-to-jsx-runtime`. `overrides` fija una sola versión de `katex`, porque la que trae
+  `remark-math` tiene una vulnerabilidad conocida.
+- **Arranque de la bóveda:** cuando el watcher está listo se vuelve a listar la bóveda. Motivo: lo
+  creado mientras arrancaba no aparecía en el árbol.

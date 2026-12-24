@@ -1,6 +1,7 @@
 import { BrowserWindow, dialog, ipcMain, shell } from 'electron';
 import { GrafoError } from '../shared/errors';
 import { messagesFor } from '../shared/i18n';
+import { attachmentName, imageExtensionOf } from '../shared/images';
 import {
   parseIpcArgs,
   type IpcArgs,
@@ -12,6 +13,7 @@ import {
 } from '../shared/ipc';
 import { baseNameOf, noteNameOf } from '../shared/paths';
 import type { EntryChange, OpenedVault, VaultChange } from '../shared/types';
+import { loadWebImage } from './images';
 import { Indexer } from './indexer/indexer';
 import { vaultName, type SettingsStore } from './settings';
 import { createVaultFolder } from './vault/createVault';
@@ -22,6 +24,7 @@ import {
   readNote,
   renameEntry,
   resolveEntry,
+  saveAttachment,
   saveCopy,
   saveNote,
 } from './vault/files';
@@ -69,9 +72,20 @@ export function registerIpc(settings: SettingsStore, indexFolder: string): Vault
       return { path, listing: await listNotes(root) };
     });
 
+  const relocate = async (
+    root: string,
+    from: string,
+    operation: () => Promise<string>,
+  ): Promise<string> => {
+    const to = await operation();
+    await settings.relocateAttachments(root, from, to);
+    return to;
+  };
+
   const handlers: Handlers = {
     'settings:get': () => settings.current,
     'settings:set-language': (_window, language) => settings.setLanguage(language),
+    'settings:set-editor-mode': (_window, mode) => settings.setEditorMode(mode),
     'vault:pick': async (window) => {
       const { filePaths } = await dialog.showOpenDialog(window, {
         title: messagesFor(settings.current.language).dialogPick,
@@ -126,8 +140,10 @@ export function registerIpc(settings: SettingsStore, indexFolder: string): Vault
       const name = kind === 'note' ? messages.untitledNote : messages.untitledFolder;
       return change((root) => createEntry(root, kind, folder, name));
     },
-    'entry:rename': (_window, path, name) => change((root) => renameEntry(root, path, name)),
-    'entry:move': (_window, path, folder) => change((root) => moveEntry(root, path, folder)),
+    'entry:rename': (_window, path, name) =>
+      change((root) => relocate(root, path, () => renameEntry(root, path, name))),
+    'entry:move': (_window, path, folder) =>
+      change((root) => relocate(root, path, () => moveEntry(root, path, folder))),
     'entry:trash': (window, path) =>
       session.run(async (root) => {
         const absolute = await resolveEntry(root, path);
@@ -150,6 +166,41 @@ export function registerIpc(settings: SettingsStore, indexFolder: string): Vault
         indexer.sync([], true);
         return listNotes(root);
       }),
+    'entry:reveal': (_window, path) =>
+      session.run(async (root) => {
+        shell.showItemInFolder(await resolveEntry(root, path));
+        return null;
+      }),
+    'link:resolve': (_window, source, links) => indexer.resolve(source, links),
+    'attachment:save': (_window, name, type, bytes) => {
+      const extension = imageExtensionOf(type);
+      if (extension === null) throw new GrafoError('invalid-request');
+      return session.run(async (root) => {
+        const messages = messagesFor(settings.current.language);
+        let folder = settings.attachmentFolder(root);
+        if (folder === undefined) {
+          // Se fija ahora: cambiar de idioma no debe repartir los adjuntos en dos carpetas.
+          folder = messages.attachmentFolder;
+          await settings.setAttachmentFolder(root, folder);
+        }
+        const base = attachmentName(name, messages.pastedImage, new Date());
+        const path = await saveAttachment(root, folder, base, extension, bytes);
+        indexer.sync([], true);
+        return path;
+      });
+    },
+    'attachment:set-folder': (_window, folder) =>
+      session.run(async (root) => {
+        if (folder !== '' && !(await isFolder(await resolveEntry(root, folder)))) {
+          throw new GrafoError('invalid-request');
+        }
+        return settings.setAttachmentFolder(root, folder);
+      }),
+    'web:open': async (_window, url) => {
+      await shell.openExternal(url);
+      return null;
+    },
+    'web:load-image': (_window, url) => loadWebImage(url),
     'index:rebuild': () =>
       session.run(() => {
         indexer.rebuild();
