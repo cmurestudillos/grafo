@@ -31,7 +31,7 @@ import { notePath } from './livePreview/path';
 import { MarkdownView } from './markdown/MarkdownView';
 import { Properties } from './Properties';
 import { applyChange, createProperty, headOf } from './propertyEdits';
-import { useAppStore, type Jump } from './store';
+import { lineSavers, useAppStore, type Jump } from './store';
 
 interface Props {
   /** Entrada del historial de la pestaña. */
@@ -267,10 +267,12 @@ export function Editor({
     const opened: OpenEditor = { view: editor, pathOf: () => latest.current.path };
     view.current = editor;
     editors.add(opened);
+    lineSavers.add(saveLine);
     return () => {
       park(latest.current.entry, editor.state);
       saveLine();
       editors.delete(opened);
+      lineSavers.delete(saveLine);
       view.current = null;
       isLoaded.current = false;
       editor.destroy();

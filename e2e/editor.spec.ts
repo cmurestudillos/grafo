@@ -160,7 +160,10 @@ test('crea una nota, le pone nombre y la renombra mientras se edita', async () =
   await page.getByLabel('Nombre nuevo').fill('Cuaderno');
   await page.keyboard.press('Enter');
   await append(' más');
-  await expect.poll(() => disk('Cuaderno.md')).toBe('hola más');
+  // `expect.poll` no reintenta si la lectura falla, y el archivo tarda en aparecer con ese nombre.
+  await expect(async () => {
+    expect(await disk('Cuaderno.md')).toBe('hola más');
+  }).toPass({ timeout: 15_000 });
   await expect(access(join(vault, 'Diario.md'))).rejects.toThrow();
 });
 

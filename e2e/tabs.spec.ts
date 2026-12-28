@@ -285,7 +285,6 @@ test('al reiniciar recupera la disposición', async () => {
   await page.locator('.pane:not(.focused) .cm-content').hover();
   await page.mouse.wheel(0, 3000);
   await expect(page.locator('.pane:not(.focused)').getByText(/^línea 1$/)).not.toBeInViewport();
-  await page.waitForTimeout(400);
   await app.close();
   await rm(join(vault, 'Uno.md'));
   await writeFile(join(vault, 'Uno.md'), 'otra vez\n');

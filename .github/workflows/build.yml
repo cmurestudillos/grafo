@@ -1,6 +1,7 @@
 name: build
 
 on:
+  pull_request:
   push:
     branches: [main]
     # Un tag de versión, además, prepara la release.
