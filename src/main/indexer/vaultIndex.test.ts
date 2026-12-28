@@ -185,7 +185,8 @@ describe('VaultIndex', () => {
     await index.scan();
     expect(index.stats()).toMatchObject({ notes: 252, tags: 252, brokenLinks: 2 });
     await expectSameAsNew();
-  });
+    // Escribe 250 notas y las indexa dos veces: en Windows roza el límite normal de 5 s.
+  }, 20_000);
 
   it('regenera el mismo índice', async () => {
     const before = dump();

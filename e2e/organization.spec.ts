@@ -267,8 +267,9 @@ test('la nota diaria usa su plantilla y no se vuelve a crear', async () => {
 
   // Insertada en otra nota, sus propiedades van arriba y el texto, al cursor.
   await row('Dos').click();
+  await expect(editor()).toHaveText('dos');
   await editor().focus();
-  await press('ArrowDown');
+  await press('End');
   await run('Insertar una plantilla');
   await page.getByRole('option', { name: /^Día/ }).click();
   await expect
