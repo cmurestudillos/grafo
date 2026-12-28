@@ -251,6 +251,8 @@ export function Editor({
 
   const goToLine = useCallback((line: number) => {
     if (reading.current === null) return;
+    // Antes de desplazarse: ver `data-jumped` en `styles.css`.
+    reading.current.toggleAttribute('data-jumped', line > 1);
     showLine(reading.current, line);
     pendingLine.current = line > 1 && isMissing(reading.current, line) ? line : null;
   }, []);

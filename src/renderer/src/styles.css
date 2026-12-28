@@ -755,6 +755,11 @@ small {
   contain-intrinsic-size: auto 3em;
 }
 
+/* Si se salta a una línea y la nota aún crece, Chromium puede bloquearse con lo anterior. */
+.reading[data-jumped] > .markdown.large[aria-busy='true'] > * {
+  content-visibility: visible;
+}
+
 .markdown {
   overflow-wrap: break-word;
   font: 17px/1.65 var(--font-reading);
