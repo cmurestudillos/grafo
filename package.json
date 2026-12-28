@@ -2,7 +2,7 @@
   "name": "grafo",
   "productName": "Grafo",
   "desktopName": "grafo.desktop",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Gestión de conocimiento local basada en archivos Markdown",
   "private": true,
   "type": "module",

@@ -99,6 +99,8 @@ export type EditorRequest = { kind: 'template'; text: string } | { kind: 'proper
 
 const MAX_RECENT_NOTES = 20;
 const LAYOUT_SAVE_DELAY_MS = 500;
+/** Anotan la línea que se ve en cada editor abierto, sin esperar a que acabe el desplazamiento. */
+export const lineSavers = new Set<() => void>();
 const GRAPH_SAVE_DELAY_MS = 500;
 
 export interface AppState {
@@ -293,6 +295,7 @@ export const useAppStore = create<AppState>()((set, get) => {
   }
 
   async function saveLayout(): Promise<void> {
+    for (const saveLine of lineSavers) saveLine();
     clearTimeout(layoutTimer);
     layoutTimer = undefined;
     // Si falla, solo se pierde la disposición: no merece interrumpir.
