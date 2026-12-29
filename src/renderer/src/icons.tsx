@@ -44,6 +44,14 @@ export function CloseIcon() {
   );
 }
 
+export function MenuIcon() {
+  return (
+    <Icon>
+      <path d="M5 7.5h14M5 12h14M5 16.5h14" />
+    </Icon>
+  );
+}
+
 export function PlusIcon() {
   return (
     <Icon>

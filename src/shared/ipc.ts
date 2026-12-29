@@ -118,7 +118,20 @@ export interface IpcContract {
   'plugins:open-folder': { args: []; result: null };
   /** Respuesta a `window:close-request`: si ya no queda nada sin guardar. */
   'window:close-reply': { args: [saved: boolean]; result: null };
+  'window:run': { args: [action: WindowAction]; result: null };
+  /** Color `#rrggbb` de los botones de la ventana. También ajusta su altura al zoom. */
+  'window:style-buttons': { args: [color: string]; result: null };
 }
+
+/** Lo que el menú propio pide a la ventana. */
+export const WINDOW_ACTIONS = [
+  'zoom-in',
+  'zoom-out',
+  'zoom-reset',
+  'toggle-full-screen',
+  'quit',
+] as const;
+export type WindowAction = (typeof WINDOW_ACTIONS)[number];
 
 /** Avisos de main al renderer. */
 export interface IpcEvents {
@@ -217,6 +230,12 @@ const isOrganization: Guard<Organization> = (value): value is Organization =>
 const isPreferencesChange: Guard<Partial<Preferences>> = (value): value is Partial<Preferences> =>
   parsePreferencesChange(value) !== null;
 
+const isWindowAction: Guard<WindowAction> = (value): value is WindowAction =>
+  WINDOW_ACTIONS.some((action) => action === value);
+
+const isHexColor: Guard<string> = (value): value is string =>
+  typeof value === 'string' && /^#[\da-f]{6}$/.test(value);
+
 export const isLanguage: Guard<Language> = (value): value is Language =>
   LANGUAGES.some((language) => language === value);
 
@@ -273,6 +292,8 @@ const ARGUMENT_GUARDS: { [C in IpcChannel]: Guards<IpcArgs<C>> } = {
   'plugins:disable': [isPluginId],
   'plugins:open-folder': [],
   'window:close-reply': [isBoolean],
+  'window:run': [isWindowAction],
+  'window:style-buttons': [isHexColor],
 };
 
 export function isIpcChannel(value: string): value is IpcChannel {

@@ -1,11 +1,16 @@
 import { join } from 'node:path';
 import { app, BrowserWindow, dialog, nativeTheme, session } from 'electron';
 import type { Messages } from '../shared/i18n';
-import type { IpcEventName } from '../shared/ipc';
+import type { IpcEventName, WindowAction } from '../shared/ipc';
 import { PLUGIN_SCHEME } from '../shared/plugins';
 
 /** Si la interfaz no contesta en este tiempo, decide el usuario. */
 const CLOSE_REPLY_TIMEOUT_MS = 5_000;
+
+/** Tira superior de la interfaz, sin zoom: `--title-height` en `styles.css`. */
+const TITLE_STRIP_HEIGHT = 38;
+/** Lo que suma o resta cada paso, como en el menú de Electron. */
+const ZOOM_STEP = 0.5;
 
 const closeReplies = new WeakMap<BrowserWindow, (saved: boolean) => void>();
 /** Ventanas cuya interfaz ya escucha. Antes de eso no puede haber nada sin guardar. */
@@ -18,6 +23,41 @@ export function markAsListening(window: BrowserWindow): void {
 
 export function replyToCloseRequest(window: BrowserWindow, saved: boolean): void {
   closeReplies.get(window)?.(saved);
+}
+
+export function runInWindow(window: BrowserWindow, action: WindowAction): void {
+  const { webContents } = window;
+  switch (action) {
+    case 'zoom-in':
+      webContents.zoomLevel += ZOOM_STEP;
+      break;
+    case 'zoom-out':
+      webContents.zoomLevel -= ZOOM_STEP;
+      break;
+    case 'zoom-reset':
+      webContents.zoomLevel = 0;
+      break;
+    case 'toggle-full-screen':
+      window.setFullScreen(!window.isFullScreen());
+      break;
+    case 'quit':
+      app.quit();
+  }
+}
+
+/** Botones de la ventana, sobre el fondo de la interfaz. */
+const titleBarOverlay = (symbolColor: string, zoomFactor: number) => ({
+  color: '#00000000',
+  symbolColor,
+  // Un píxel menos que la tira, para no tapar su borde.
+  height: Math.round(TITLE_STRIP_HEIGHT * zoomFactor) - 1,
+});
+
+/** La interfaz lo pide al cambiar su color de texto o el zoom. */
+export function styleButtons(window: BrowserWindow, color: string): void {
+  // En macOS los botones son los del sistema y no cambian.
+  if (process.platform === 'darwin') return;
+  window.setTitleBarOverlay(titleBarOverlay(color, window.webContents.zoomFactor));
 }
 
 /**
@@ -41,6 +81,8 @@ export function createMainWindow(messages: () => Messages): BrowserWindow {
     minHeight: 420,
     show: false,
     title: 'Grafo',
+    titleBarStyle: 'hidden',
+    titleBarOverlay: titleBarOverlay(nativeTheme.shouldUseDarkColors ? '#ebe4d8' : '#2b2622', 1),
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#1d1a17' : '#f6f1e7',
     webPreferences: {
       preload: join(import.meta.dirname, '../preload/index.cjs'),

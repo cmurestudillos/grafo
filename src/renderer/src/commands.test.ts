@@ -53,7 +53,9 @@ describe('availableCommands', () => {
   it('sin bóveda solo ofrece lo que se puede hacer', () => {
     const ids = availableCommands(useAppStore.getState());
     expect(ids).toEqual([
-      ...['open-settings', 'open-vault', 'create-vault', 'language-es', 'language-en'],
+      ...['open-settings', 'open-vault', 'create-vault'],
+      ...['zoom-in', 'zoom-out', 'zoom-reset', 'toggle-full-screen', 'quit'],
+      ...['language-es', 'language-en'],
     ]);
   });
 

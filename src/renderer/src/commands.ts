@@ -1,6 +1,7 @@
 /** Todas las acciones de la aplicación. Los botones, los menús y los atajos pasan por aquí. */
 import { messagesFor, type Messages } from '../../shared/i18n';
 import { activeTab, canTravel, groupsOf } from '../../shared/layout';
+import type { WindowAction } from '../../shared/ipc';
 import { isInside, parentOf } from '../../shared/paths';
 import { shortcutFrom, type KeyPress, type Shortcuts } from '../../shared/shortcuts';
 import type { EntryKind } from '../../shared/types';
@@ -57,6 +58,11 @@ const pathOf = (state: AppState, target: Target | null): string | undefined =>
 
 const undoIdOf = ({ notice }: AppState): string | null =>
   notice?.kind === 'links-updated' ? notice.move.undoId : null;
+
+const inWindow = (action: WindowAction): Command => ({
+  isAvailable: () => true,
+  run: () => window.grafo.invoke('window:run', action),
+});
 
 /** El orden es el de la paleta. */
 const COMMANDS: Record<CommandId, Command> = {
@@ -279,6 +285,11 @@ const COMMANDS: Record<CommandId, Command> = {
   'open-vault': { isAvailable: inWelcome, run: (state) => state.pickVault() },
   'create-vault': { isAvailable: inWelcome, run: (state) => state.createVault() },
   'close-vault': { isAvailable: inVault, run: (state) => state.closeVault() },
+  'zoom-in': inWindow('zoom-in'),
+  'zoom-out': inWindow('zoom-out'),
+  'zoom-reset': inWindow('zoom-reset'),
+  'toggle-full-screen': inWindow('toggle-full-screen'),
+  quit: inWindow('quit'),
   'language-es': {
     isAvailable: ({ settings }) => settings?.language !== 'es',
     run: (state) => state.setLanguage('es'),

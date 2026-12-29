@@ -107,6 +107,10 @@ Terminada cuando: un plugin de ejemplo registra un comando, una vista y un post-
 - [x] Web del proyecto en `docs/` (GitHub Pages), con descargas de la última release
 - [x] Primera ejecución de GitHub Actions en verde en macOS, Windows y Linux
 
+Después de la fase 12:
+
+- [x] Ventana sin marco, con las pestañas arriba y un botón de menú propio
+
 Decisiones pendientes: ninguna. Están en `SPEC.md`.
 
 Terminada cuando: hay instaladores y se cumplen los objetivos de rendimiento.
