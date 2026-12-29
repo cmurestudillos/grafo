@@ -3,6 +3,7 @@ import type { Messages } from '../shared/i18n';
 
 /**
  * Como el menú por defecto, salvo que Ctrl/⌘+W queda libre: cierra la pestaña, no la ventana.
+ * Fuera de macOS no se ve, porque la ventana no tiene marco, pero sus atajos funcionan.
  */
 export function installMenu({ menuFile, menuWindow, closeWindow }: Messages): void {
   const template: MenuItemConstructorOptions[] = [

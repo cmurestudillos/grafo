@@ -8,6 +8,7 @@ import { Palette } from './Palette';
 import { HistoryView } from './HistoryView';
 import { SettingsDialog } from './settings/SettingsDialog';
 import { useAppStore, type Notice } from './store';
+import { TitleStrip } from './TitleStrip';
 import { VaultView } from './VaultView';
 import { WelcomeView } from './WelcomeView';
 
@@ -84,7 +85,10 @@ export function App() {
       {vault ? (
         <VaultView vault={vault} messages={messages} />
       ) : (
-        <WelcomeView settings={settings} messages={messages} />
+        <>
+          <TitleStrip messages={messages} />
+          <WelcomeView settings={settings} messages={messages} />
+        </>
       )}
       {settingsView && (
         <SettingsDialog view={settingsView} settings={settings} messages={messages} />

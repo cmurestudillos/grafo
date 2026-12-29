@@ -38,7 +38,7 @@ import {
 import { listNotes } from './vault/listNotes';
 import { EntryMover, type MoveResult } from './vault/moveEntry';
 import { VaultSession } from './vault/session';
-import { markAsListening, replyToCloseRequest } from './window';
+import { markAsListening, replyToCloseRequest, runInWindow } from './window';
 
 type Handlers = {
   [C in IpcChannel]: (
@@ -408,6 +408,10 @@ export function registerIpc(
       }),
     'window:close-reply': (window, saved) => {
       replyToCloseRequest(window, saved);
+      return null;
+    },
+    'window:run': (window, action) => {
+      runInWindow(window, action);
       return null;
     },
   };

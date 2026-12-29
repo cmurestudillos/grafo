@@ -29,6 +29,10 @@
   --canvas-4: #4f8a45;
   --canvas-5: #2f8a93;
   --canvas-6: #7f5aa8;
+  --title-height: 38px;
+  /* Lo que ocupan los botones de la ventana: a la izquierda en macOS, a la derecha en los demás. */
+  --title-left: env(titlebar-area-x, 0px);
+  --title-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw));
   --font-ui: system-ui, 'Segoe UI', 'Noto Sans', sans-serif;
   --font-reading: 'Iowan Old Style', 'Palatino Linotype', 'Noto Serif', Georgia, serif;
 }
@@ -166,7 +170,7 @@ small {
   align-items: center;
   gap: 12px;
   justify-content: space-between;
-  padding: 8px 16px;
+  padding: 8px calc(16px + var(--title-right)) 8px calc(16px + var(--title-left));
   border-bottom: 1px solid var(--warning);
   background: var(--paper-raised);
   color: var(--warning);
@@ -279,6 +283,35 @@ small {
 
 .notice > span {
   flex: 1;
+}
+
+.title-strip {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: var(--title-height);
+  padding: 0 8px;
+}
+
+.app > .title-strip,
+.sidebar > .title-strip {
+  padding-left: calc(8px + var(--title-left));
+}
+
+.title-strip,
+.pane.at-top > .tab-bar {
+  app-region: drag;
+}
+
+.title-strip button,
+.tab-bar .tab,
+.tab-bar > button {
+  app-region: no-drag;
+}
+
+/* Las zonas de arrastre se quedan con los clics, aunque haya algo encima. */
+body:has(.menu, .overlay) :is(.title-strip, .tab-bar) {
+  app-region: no-drag;
 }
 
 .notice.info {
@@ -467,6 +500,15 @@ small {
   align-items: center;
   padding: 6px 8px 0;
   border-bottom: 1px solid var(--line);
+}
+
+.pane.at-top > .tab-bar {
+  align-items: flex-end;
+  height: var(--title-height);
+}
+
+.vault:not(.with-links) .pane.at-corner > .tab-bar {
+  padding-right: calc(8px + var(--title-right));
 }
 
 .tabs {

@@ -372,3 +372,11 @@ Acordadas en la fase 12, el 2026-12-24:
   `test-runner`): web en `docs/`, borrador de release con título «Grafo: vX.Y.Z» e identificador
   `com.cmurestudillos.grafo`. Motivo: petición del usuario.
 - **Licencia:** MIT. Motivo: elección del usuario, como en sus otros repositorios.
+
+Acordadas después de la fase 12, el 2026-12-29:
+
+- **Ventana sin marco ni barra de menú:** las pestañas llegan al borde superior y las acciones de la
+  ventana están en un botón de menú. Los botones de minimizar, maximizar y cerrar los dibuja el
+  sistema sobre la interfaz (`titleBarOverlay`). Motivo: se conserva el ajuste de ventanas de
+  Windows 11, que se perdería con botones propios. El menú de Electron sigue registrado, sin verse,
+  por sus atajos; en macOS continúa en la barra del sistema.

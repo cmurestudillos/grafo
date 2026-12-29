@@ -21,6 +21,7 @@ import { PluginFrames, PluginViewButtons } from './plugins/PluginFrames';
 import { SearchPanel } from './SearchPanel';
 import { useAppStore } from './store';
 import { TagsPanel } from './TagsPanel';
+import { TitleStrip } from './TitleStrip';
 import { Workspace } from './Workspace';
 
 interface Props {
@@ -38,6 +39,7 @@ export function VaultView({ vault, messages }: Props) {
   return (
     <main className={note && isPanelOpen ? 'vault with-links' : 'vault'}>
       <aside className="sidebar">
+        <TitleStrip messages={messages} />
         <header>
           <h1 title={vault.path}>{vault.name}</h1>
           <CommandButton id="new-note" messages={messages}>
@@ -109,6 +111,7 @@ export function VaultView({ vault, messages }: Props) {
       <Workspace messages={messages} />
       {note && isPanelOpen && (
         <div className="side-panel">
+          <TitleStrip />
           <div className="modes" role="group" aria-label={messages.sidePanel}>
             {(['links', 'outline'] as const).map((view) => (
               <button

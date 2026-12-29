@@ -14,6 +14,7 @@ import { CANVAS_EXTENSION, noteNameOf } from '../../shared/paths';
 import { NotePane } from './NotePane';
 import { useAppStore } from './store';
 import { TabBar } from './TabBar';
+import { TitleStrip } from './TitleStrip';
 
 /** Sigma solo se carga si se abre un grafo. */
 const GraphPane = lazy(() => import('./graph/GraphPane'));
@@ -24,6 +25,8 @@ const EDGE = 0.25;
 const KEYBOARD_STEP = 0.05;
 
 const percent = (part: number): string => `${part * 100}%`;
+/** Las sumas de tamaños no siempre dan 1 exacto. */
+const ROUNDING = 0.001;
 const placeOf = ({ left, top, width, height }: Rect) => ({
   left: percent(left),
   top: percent(top),
@@ -84,6 +87,11 @@ function Pane({ group, rect, isFocused, isOnly, dragged, onDrag, messages }: Pan
     : entry
       ? noteNameOf(entry.path)
       : messages.emptyTab;
+  const classes = ['pane'];
+  if (isFocused && !isOnly) classes.push('focused');
+  const isAtTop = rect.top < ROUNDING;
+  if (isAtTop) classes.push('at-top');
+  if (isAtTop && rect.left + rect.width > 1 - ROUNDING) classes.push('at-corner');
   const { focusPane } = useAppStore.getState();
   const focus = (): void => {
     focusPane(group.id);
@@ -91,7 +99,7 @@ function Pane({ group, rect, isFocused, isOnly, dragged, onDrag, messages }: Pan
 
   return (
     <div
-      className={isFocused && !isOnly ? 'pane focused' : 'pane'}
+      className={classes.join(' ')}
       style={placeOf(rect)}
       role="group"
       aria-label={messages.notePane(name)}
@@ -100,8 +108,10 @@ function Pane({ group, rect, isFocused, isOnly, dragged, onDrag, messages }: Pan
       onPointerDownCapture={focus}
       onFocusCapture={focus}
     >
-      {group.tabs.length > 0 && (
+      {group.tabs.length > 0 ? (
         <TabBar group={group} dragged={dragged} onDrag={onDrag} messages={messages} />
+      ) : (
+        isAtTop && <TitleStrip />
       )}
       <div className="pane-body">
         {tab?.graph ? (
