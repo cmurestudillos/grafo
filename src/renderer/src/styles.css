@@ -305,12 +305,13 @@ small {
 
 .title-strip button,
 .tab-bar .tab,
-.tab-bar > button {
+.tab-bar > button,
+.divider {
   app-region: no-drag;
 }
 
 /* Las zonas de arrastre se quedan con los clics, aunque haya algo encima. */
-body:has(.menu, .overlay) :is(.title-strip, .tab-bar) {
+body:has(.menu, .overlay) :is(.title-strip, .pane.at-top > .tab-bar) {
   app-region: no-drag;
 }
 
@@ -511,9 +512,24 @@ body:has(.menu, .overlay) :is(.title-strip, .tab-bar) {
   padding-right: calc(8px + var(--title-right));
 }
 
+/* Sin sitio junto a los botones de la ventana, las pestañas van debajo. */
+@container (max-width: 300px) {
+  .vault:not(.with-links) .pane.at-corner > .tab-bar {
+    height: calc(2 * var(--title-height));
+    padding-right: 8px;
+  }
+}
+
 .tabs {
   display: flex;
   min-width: 0;
+  margin-bottom: -1px;
+  overflow: auto hidden;
+  scrollbar-width: none;
+}
+
+.tab-bar > button {
+  flex: none;
 }
 
 .tab {
@@ -523,7 +539,6 @@ body:has(.menu, .overlay) :is(.title-strip, .tab-bar) {
   align-items: center;
   min-width: 44px;
   max-width: 180px;
-  margin-bottom: -1px;
   border: 1px solid transparent;
   border-radius: 5px 5px 0 0;
   color: var(--ink-muted);
@@ -604,6 +619,15 @@ body:has(.menu, .overlay) :is(.title-strip, .tab-bar) {
 
 .tab.drop-after::after {
   right: -2px;
+}
+
+/* Fuera de los extremos quedarían recortadas. */
+.tab.drop-before:first-child::before {
+  left: 0;
+}
+
+.tab.drop-after:last-child::after {
+  right: 0;
 }
 
 .divider {

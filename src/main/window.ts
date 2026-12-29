@@ -7,8 +7,8 @@ import { PLUGIN_SCHEME } from '../shared/plugins';
 /** Si la interfaz no contesta en este tiempo, decide el usuario. */
 const CLOSE_REPLY_TIMEOUT_MS = 5_000;
 
-/** Un píxel menos que la tira superior de la interfaz, para no tapar su borde. */
-const TITLE_BAR_HEIGHT = 37;
+/** Tira superior de la interfaz, sin zoom: `--title-height` en `styles.css`. */
+const TITLE_STRIP_HEIGHT = 38;
 /** Lo que suma o resta cada paso, como en el menú de Electron. */
 const ZOOM_STEP = 0.5;
 
@@ -45,21 +45,19 @@ export function runInWindow(window: BrowserWindow, action: WindowAction): void {
   }
 }
 
-/** Botones de la ventana sobre el fondo de la interfaz, que puede cambiar con el CSS del usuario. */
-const titleBarOverlay = () => ({
+/** Botones de la ventana, sobre el fondo de la interfaz. */
+const titleBarOverlay = (symbolColor: string, zoomFactor: number) => ({
   color: '#00000000',
-  symbolColor: nativeTheme.shouldUseDarkColors ? '#ebe4d8' : '#2b2622',
-  height: TITLE_BAR_HEIGHT,
+  symbolColor,
+  // Un píxel menos que la tira, para no tapar su borde.
+  height: Math.round(TITLE_STRIP_HEIGHT * zoomFactor) - 1,
 });
 
-function followTheme(window: BrowserWindow): void {
-  // En macOS los botones son los del sistema y no cambian de color.
+/** La interfaz lo pide al cambiar su color de texto o el zoom. */
+export function styleButtons(window: BrowserWindow, color: string): void {
+  // En macOS los botones son los del sistema y no cambian.
   if (process.platform === 'darwin') return;
-  const update = (): void => {
-    window.setTitleBarOverlay(titleBarOverlay());
-  };
-  nativeTheme.on('updated', update);
-  window.once('closed', () => nativeTheme.off('updated', update));
+  window.setTitleBarOverlay(titleBarOverlay(color, window.webContents.zoomFactor));
 }
 
 /**
@@ -84,7 +82,7 @@ export function createMainWindow(messages: () => Messages): BrowserWindow {
     show: false,
     title: 'Grafo',
     titleBarStyle: 'hidden',
-    titleBarOverlay: titleBarOverlay(),
+    titleBarOverlay: titleBarOverlay(nativeTheme.shouldUseDarkColors ? '#ebe4d8' : '#2b2622', 1),
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#1d1a17' : '#f6f1e7',
     webPreferences: {
       preload: join(import.meta.dirname, '../preload/index.cjs'),
@@ -107,7 +105,6 @@ export function createMainWindow(messages: () => Messages): BrowserWindow {
     callback(false);
   });
   saveBeforeClosing(window, messages);
-  followTheme(window);
   window.once('ready-to-show', () => {
     window.show();
   });

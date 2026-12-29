@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { DragEvent, KeyboardEvent } from 'react';
 import type { Messages } from '../../shared/i18n';
 import { entryOf, type Group, type Tab } from '../../shared/layout';
@@ -20,6 +20,13 @@ export function TabBar({ group, dragged, onDrag, messages }: Props) {
   const list = useRef<HTMLDivElement>(null);
   /** Pestaña delante de la que caería la arrastrada. */
   const [dropIndex, setDropIndex] = useState<number | null>(null);
+
+  // Con muchas pestañas, la activa puede quedar fuera de la vista.
+  useEffect(() => {
+    list.current
+      ?.querySelector('.tab.active')
+      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [group.active, group.tabs.length]);
 
   const nameOf = (tab: Tab): string => {
     if (tab.graph !== null) return messages.graphs[tab.graph];
@@ -72,7 +79,16 @@ export function TabBar({ group, dragged, onDrag, messages }: Props) {
         void moveTab(dragged, group.id, indexAt(event));
       }}
     >
-      <div className="tabs" role="tablist" aria-label={messages.tabs} ref={list}>
+      <div
+        className="tabs"
+        role="tablist"
+        aria-label={messages.tabs}
+        ref={list}
+        onWheel={(event) => {
+          // La rueda normal también recorre las pestañas, que solo se desplazan en horizontal.
+          if (event.deltaX === 0) event.currentTarget.scrollLeft += event.deltaY;
+        }}
+      >
         {group.tabs.map((tab, index) => {
           const name = nameOf(tab);
           const problem = problemOf(tab);

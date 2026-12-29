@@ -7,6 +7,7 @@ describe('parseIpcArgs', () => {
     expect(parseIpcArgs('settings:set-language', ['en'])).toEqual(['en']);
     expect(parseIpcArgs('vault:open-recent', ['/notas'])).toEqual(['/notas']);
     expect(parseIpcArgs('entry:move', ['a.md', ''])).toEqual(['a.md', '']);
+    expect(parseIpcArgs('window:style-buttons', ['#2b2622'])).toEqual(['#2b2622']);
     expect(parseIpcArgs('web:open', ['mailto:a@b.c'])).toEqual(['mailto:a@b.c']);
     expect(parseIpcArgs('note:save', ['a.md', '', null])).toEqual(['a.md', '', null]);
   });
@@ -24,6 +25,8 @@ describe('parseIpcArgs', () => {
     ['bytes que no lo son', 'attachment:save', ['a.png', 'image/png', [1]]],
     ['enlaces mal formados', 'link:resolve', ['a.md', [{ kind: 'otro', target: 'b' }]]],
     ['archivo local como web', 'web:open', ['file:///etc/passwd']],
+    ['acción de ventana desconocida', 'window:run', ['close']],
+    ['color que no es hexadecimal', 'window:style-buttons', ['red']],
     ['script como web', 'web:open', ['javascript:alert(1)']],
     ['correo como imagen', 'web:load-image', ['mailto:a@b.c']],
     ['argumentos de menos', 'vault:open-recent', []],

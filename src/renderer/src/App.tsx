@@ -11,6 +11,7 @@ import { useAppStore, type Notice } from './store';
 import { TitleStrip } from './TitleStrip';
 import { VaultView } from './VaultView';
 import { WelcomeView } from './WelcomeView';
+import { styleWindowButtons } from './windowButtons';
 
 export function App() {
   const settings = useAppStore((state) => state.settings);
@@ -34,6 +35,8 @@ export function App() {
   useEffect(() => connect(), [connect]);
 
   useEffect(() => listenToShortcuts(), []);
+
+  useEffect(() => styleWindowButtons(), [settings?.css, settings?.isCssEnabled]);
 
   useEffect(() => {
     if (language) document.documentElement.lang = language;

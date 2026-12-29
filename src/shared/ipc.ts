@@ -119,6 +119,8 @@ export interface IpcContract {
   /** Respuesta a `window:close-request`: si ya no queda nada sin guardar. */
   'window:close-reply': { args: [saved: boolean]; result: null };
   'window:run': { args: [action: WindowAction]; result: null };
+  /** Color `#rrggbb` de los botones de la ventana. También ajusta su altura al zoom. */
+  'window:style-buttons': { args: [color: string]; result: null };
 }
 
 /** Lo que el menú propio pide a la ventana. */
@@ -231,6 +233,9 @@ const isPreferencesChange: Guard<Partial<Preferences>> = (value): value is Parti
 const isWindowAction: Guard<WindowAction> = (value): value is WindowAction =>
   WINDOW_ACTIONS.some((action) => action === value);
 
+const isHexColor: Guard<string> = (value): value is string =>
+  typeof value === 'string' && /^#[\da-f]{6}$/.test(value);
+
 export const isLanguage: Guard<Language> = (value): value is Language =>
   LANGUAGES.some((language) => language === value);
 
@@ -288,6 +293,7 @@ const ARGUMENT_GUARDS: { [C in IpcChannel]: Guards<IpcArgs<C>> } = {
   'plugins:open-folder': [],
   'window:close-reply': [isBoolean],
   'window:run': [isWindowAction],
+  'window:style-buttons': [isHexColor],
 };
 
 export function isIpcChannel(value: string): value is IpcChannel {

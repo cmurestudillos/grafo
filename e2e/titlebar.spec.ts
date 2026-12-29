@@ -69,26 +69,96 @@ test('el menú propio abre los ajustes, cambia el zoom y se cierra al volver a p
   await expect(page.getByRole('dialog')).toBeVisible();
 });
 
-test('la última pestaña y su botón no quedan bajo los botones de la ventana', async () => {
-  await page.getByRole('button', { name: /^Bóveda/ }).click();
-  await page.getByRole('treeitem', { name: 'Inicio' }).click();
-  for (let count = 0; count < 12; count++) await page.keyboard.press('ControlOrMeta+t');
-  await expect(page.getByRole('tab')).toHaveCount(13);
+/** Los estilos calculados, porque los clics de Playwright no pasan por las zonas de arrastre. */
+const dragOf = (selector: string): Promise<string> =>
+  page
+    .locator(selector)
+    .first()
+    .evaluate((element) => {
+      const scope = globalThis as unknown as {
+        getComputedStyle: (target: unknown) => { getPropertyValue: (name: string) => string };
+      };
+      return scope.getComputedStyle(element).getPropertyValue('app-region');
+    });
 
-  const limit = await page.evaluate(() => {
+/** Fin de la zona libre de botones y altura de estos, en píxeles de la página. */
+const freeArea = () =>
+  page.evaluate(() => {
     const scope = globalThis as unknown as {
-      innerWidth: number;
       navigator: {
         windowControlsOverlay: {
-          visible: boolean;
-          getTitlebarAreaRect: () => { right: number };
+          getTitlebarAreaRect: () => { right: number; height: number };
         };
       };
     };
-    const { windowControlsOverlay: overlay } = scope.navigator;
-    return overlay.visible ? overlay.getTitlebarAreaRect().right : scope.innerWidth;
+    const { right, height } = scope.navigator.windowControlsOverlay.getTitlebarAreaRect();
+    return { right, height };
   });
-  const box = await page.locator('.tab-bar > button').boundingBox();
-  expect(box).not.toBeNull();
-  expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(limit);
+
+test('ninguna pestaña queda bajo los botones de la ventana', async () => {
+  await page.getByRole('button', { name: /^Bóveda/ }).click();
+  await page.getByRole('treeitem', { name: 'Inicio' }).click();
+  for (let count = 0; count < 24; count++) await page.keyboard.press('ControlOrMeta+t');
+  await expect(page.getByRole('tab')).toHaveCount(25);
+
+  const { right: limit } = await freeArea();
+  expect(limit).toBeGreaterThan(0);
+  const tabs = await page.locator('.tabs').boundingBox();
+  const button = await page.locator('.tab-bar > button').boundingBox();
+  if (!tabs || !button) throw new Error('Faltan las pestañas');
+  expect(tabs.x + tabs.width).toBeLessThanOrEqual(button.x);
+  expect(button.x + button.width).toBeLessThanOrEqual(limit);
+  // La recién abierta es la última, y se desplaza hasta verse.
+  await expect(page.getByRole('tab').last()).toBeInViewport({ ratio: 0.9 });
+  await expect(page.getByRole('tab').first()).not.toBeInViewport();
+  await page.locator('.tabs').hover();
+  await page.mouse.wheel(0, -5000);
+  await expect(page.getByRole('tab').first()).toBeInViewport({ ratio: 0.9 });
+});
+
+test('no se arrastra la ventana desde el divisor ni con un menú o un diálogo abierto', async () => {
+  await page.getByRole('button', { name: /^Bóveda/ }).click();
+  await page.getByRole('treeitem', { name: 'Inicio' }).click();
+  await page.keyboard.press('ControlOrMeta+p');
+  await page.keyboard.type('Dividir a la');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.pane')).toHaveCount(2);
+  expect(await dragOf('.divider')).toBe('no-drag');
+  expect(await dragOf('.tab-bar')).toBe('drag');
+
+  await page.getByRole('button', { name: 'Menú', exact: true }).click();
+  expect(await dragOf('.tab-bar')).toBe('no-drag');
+  await page.keyboard.press('Escape');
+  expect(await dragOf('.tab-bar')).toBe('drag');
+  await page.keyboard.press('ControlOrMeta+p');
+  await expect(page.getByRole('dialog')).toBeVisible();
+  expect(await dragOf('.tab-bar')).toBe('no-drag');
+});
+
+test('los botones de la ventana siguen el zoom y el color del CSS propio', async () => {
+  await page.getByRole('button', { name: /^Bóveda/ }).click();
+  for (const level of [-2, 1, 0]) {
+    await app.evaluate(({ BrowserWindow }, value) => {
+      const window = BrowserWindow.getAllWindows()[0];
+      if (window) window.webContents.zoomLevel = value;
+    }, level);
+    await expect
+      .poll(async () => Math.abs((await freeArea()).height - 37))
+      .toBeLessThanOrEqual(1.5);
+  }
+
+  await app.evaluate(({ BrowserWindow }) => {
+    const window = BrowserWindow.getAllWindows()[0];
+    if (!window) return;
+    const original = window.setTitleBarOverlay.bind(window);
+    window.setTitleBarOverlay = (options) => {
+      (globalThis as { symbolColor?: string | undefined }).symbolColor = options.symbolColor;
+      original(options);
+    };
+  });
+  await page.keyboard.press('ControlOrMeta+,');
+  await page.getByLabel('Estilos CSS propios').fill(':root { --ink: rgb(238 238 238) }');
+  await expect
+    .poll(() => app.evaluate(() => (globalThis as { symbolColor?: string }).symbolColor))
+    .toBe('#eeeeee');
 });
